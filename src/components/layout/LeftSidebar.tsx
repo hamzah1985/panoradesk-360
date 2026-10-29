@@ -290,6 +290,7 @@ const LeftSidebar = () => {
             name: scene.name,
             image: scene.image,
             thumbnail: scene.thumbnail,
+            sourcePath: scene.sourcePath,
             initialYaw: 0,
             initialPitch: 0,
             initialZoom: 20,
@@ -692,7 +693,7 @@ const LeftSidebar = () => {
   const applyReplacementImage = (
     ownerProjectId: string,
     sceneId: string,
-    update: { image: string; thumbnail: string },
+    update: { image: string; thumbnail: string; sourcePath?: string },
     projectPath?: string,
   ) => {
     const state = useProjectStore.getState();
@@ -700,6 +701,14 @@ const LeftSidebar = () => {
     if (projectPath && projectPath !== state.project.path) state.updateProject({ path: projectPath });
     useProjectStore.getState().updateScene(sceneId, update);
     pushToast('success', 'Scene image replaced');
+  };
+
+  const knownSourceDirs = (): string[] => {
+    const dirs = (project?.scenes ?? [])
+      .map((s) => s.sourcePath)
+      .filter((p): p is string => !!p)
+      .map((p) => p.replace(/[\\/][^\\/]*$/, ''));
+    return Array.from(new Set(dirs)).reverse();
   };
 
   const replaceSceneImage = async (sceneId: string) => {
@@ -713,11 +722,37 @@ const LeftSidebar = () => {
     }
     await runProjectOperation(ownerProject.id, async () => {
       try {
-        const replaced = await desktop.replaceSceneImage(ownerProject);
+        const replaced = await desktop.replaceSceneImage(ownerProject, knownSourceDirs()[0]);
         if (!replaced || !mountedRef.current) return;
-        applyReplacementImage(ownerProject.id, sceneId, { image: replaced.image, thumbnail: replaced.thumbnail }, replaced.projectPath);
+        applyReplacementImage(ownerProject.id, sceneId, { image: replaced.image, thumbnail: replaced.thumbnail, sourcePath: replaced.sourcePath }, replaced.projectPath);
       } catch {
         pushToast('error', 'Failed to replace the scene image');
+      }
+    });
+  };
+
+  // Re-imports the scene from the file it originally came from (e.g. after
+  // re-exporting it from Lightroom). Falls back to the file picker the first
+  // time, or when the original file moved, and remembers the new location.
+  const reloadSceneFromSource = async (sceneId: string) => {
+    if (!project) return;
+    const desktop = getDesktopApi();
+    const scene = project.scenes.find((s) => s.id === sceneId);
+    if (!desktop || !scene) return;
+    const ownerProject = project;
+    const sourcePath = scene.sourcePath;
+    await runProjectOperation(ownerProject.id, async () => {
+      try {
+        const reloaded = await desktop.reloadSceneImage(ownerProject, sourcePath, { name: scene.name, dirs: knownSourceDirs() });
+        if (!reloaded || !mountedRef.current) return;
+        if (!('image' in reloaded)) {
+          pushToast('info', 'Could not find the original file — choose it once and later reloads will be automatic.');
+          await replaceSceneImage(sceneId);
+          return;
+        }
+        applyReplacementImage(ownerProject.id, sceneId, { image: reloaded.image, thumbnail: reloaded.thumbnail, sourcePath: reloaded.sourcePath }, reloaded.projectPath);
+      } catch {
+        pushToast('error', 'Failed to reload the scene image');
       }
     });
   };
@@ -999,6 +1034,15 @@ const LeftSidebar = () => {
             Rename
           </button>
           <button onClick={() => { void replaceSceneImage(contextMenu.sceneId); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800 rounded">Replace image…</button>
+          {getDesktopApi() && (
+            <button
+              onClick={() => { void reloadSceneFromSource(contextMenu.sceneId); setContextMenu(null); }}
+              title="Re-import this scene from the file it was originally imported from"
+              className="w-full text-left px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800 rounded"
+            >
+              Reload from original
+            </button>
+          )}
           <button onClick={() => { duplicateScene(contextMenu.sceneId); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800 rounded">Duplicate</button>
           <button
             onClick={() => {

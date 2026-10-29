@@ -154,7 +154,10 @@ export function attachViewerInertia(viewer: any, container: HTMLElement, options
     }
     // Notch = 100px; line-mode wheels report ~3 lines per notch. Clamped so a
     // trackpad flick or a stuck wheel cannot slam the zoom.
-    const notches = Math.max(-3, Math.min(3, event.deltaMode === 1 ? event.deltaY / 3 : event.deltaY / 100));
+    // Trackpad pinch arrives as ctrl+wheel with deltas about 10x smaller than a
+    // mouse notch, so it is scaled up to feel equivalent.
+    const perNotch = event.deltaMode === 1 ? 3 : (event.ctrlKey ? 10 : 100);
+    const notches = Math.max(-3, Math.min(3, event.deltaY / perNotch));
     zoomTarget = Math.max(0, Math.min(100, zoomTarget - notches * WHEEL_ZOOM_PER_NOTCH));
     if (zoomRafId === null) zoomRafId = requestAnimationFrame(zoomTick);
   };

@@ -2003,7 +2003,8 @@ async function performExport(project, options, targetBaseDir, destination = {}) 
       imageOptimization: effectiveOptions.imageOptimization,
       showLoadingScreen: effectiveOptions.showLoadingScreen,
     },
-    scenes: (project.scenes || []).map((scene) => ({
+    // sourcePath is a local editing aid and must not leak into exported tours.
+    scenes: (project.scenes || []).map(({ sourcePath: _sourcePath, ...scene }) => ({
       ...scene,
       image: sceneImageMap.get(scene.id),
       thumbnail: sceneThumbMap.get(scene.id),
@@ -3136,6 +3137,7 @@ app.whenReady().then(async () => {
             name: path.basename(sourcePath, path.extname(sourcePath)),
             image: imageRel,
             thumbnail: thumbRel,
+            sourcePath,
           });
         }
 
@@ -3161,29 +3163,18 @@ app.whenReady().then(async () => {
     });
   });
 
-  // Picks one image and imports it as a replacement for an existing scene's
-  // panorama. The renderer swaps the paths on the scene, so hotspots, markers,
-  // and orientation are untouched. Old files are left in place so undo stays valid.
-  ipcMain.handle('media:replace-scene-image', async (_evt, project) => {
-    const result = await dialog.showOpenDialog({
-      title: 'Choose the replacement panorama',
-      properties: ['openFile'],
-      filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }],
-    });
-    if (result.canceled || result.filePaths.length === 0) return null;
-
+  // Imports one image file as a replacement for an existing scene's panorama.
+  // The renderer swaps the paths on the scene, so hotspots, markers, and
+  // orientation are untouched. Old files are left in place so undo stays valid.
+  const importReplacementImage = (project, sourcePath) => {
     const requestedProjectDir = getProjectDir(project);
     if (deletingProjectIds.has(project?.id)) return null;
-    if (await isRetiredProjectIdentity(requestedProjectDir, project?.id)) {
-      throw new Error('This project copy received a new identity. Reopen it before replacing an image.');
-    }
     return enqueueProjectSave(requestedProjectDir, project?.id, async () => {
       if (deletingProjectIds.has(project?.id)) return null;
       if (await isRetiredProjectIdentity(requestedProjectDir, project?.id)) {
         throw new Error('This project copy received a new identity. Reopen it before replacing an image.');
       }
       const projectDir = await ensureProjectScaffold(project);
-      const sourcePath = result.filePaths[0];
       const createdFiles = [];
       try {
         const image = await importSceneImageToProject(projectDir, sourcePath, 'panoramas', {
@@ -3196,7 +3187,7 @@ app.whenReady().then(async () => {
           quality: SCENE_THUMBNAIL_JPEG_QUALITY,
         });
         createdFiles.push(projectAbsolute(projectDir, thumbnail));
-        return { projectPath: projectDir, image, thumbnail };
+        return { projectPath: projectDir, image, thumbnail, sourcePath };
       } catch (error) {
         for (const createdFile of createdFiles.reverse()) {
           if (!createdFile) continue;
@@ -3209,6 +3200,105 @@ app.whenReady().then(async () => {
         throw error;
       }
     });
+  };
+
+  ipcMain.handle('media:replace-scene-image', async (_evt, project, hint) => {
+    const result = await dialog.showOpenDialog({
+      title: 'Choose the replacement panorama',
+      defaultPath: typeof hint === 'string' && path.isAbsolute(hint) ? hint : undefined,
+      properties: ['openFile'],
+      filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }],
+    });
+    if (result.canceled || result.filePaths.length === 0) return null;
+    return importReplacementImage(project, result.filePaths[0]);
+  });
+
+  // Finds `<sceneName>.(jpg|jpeg|png|webp)` in the given folders, ignoring case.
+  const findSourceByName = async (sceneName, dirs) => {
+    const wanted = String(sceneName || '').trim().toLowerCase();
+    if (!wanted) return null;
+    for (const dir of Array.isArray(dirs) ? dirs : []) {
+      if (typeof dir !== 'string' || !path.isAbsolute(dir)) continue;
+      try {
+        for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+          if (!entry.isFile()) continue;
+          const ext = path.extname(entry.name);
+          if (!/^\.(?:jpe?g|png|webp)$/i.test(ext)) continue;
+          if (path.basename(entry.name, ext).toLowerCase() === wanted) return path.join(dir, entry.name);
+        }
+      } catch {}
+    }
+    return null;
+  };
+
+  // Last resort when a scene has no remembered source: scan the user's usual
+  // image folders (bounded in depth, count and time) for a file named after the
+  // scene and take the most recently modified match. Never looks inside the
+  // project's own folder, which only holds the processed copies.
+  const searchUserFoldersForScene = async (sceneName, excludeDir) => {
+    const wanted = String(sceneName || '').trim().toLowerCase();
+    if (!wanted) return null;
+    const wantedSlug = slugify(wanted);
+    const roots = [];
+    for (const key of ['pictures', 'desktop', 'downloads', 'documents']) {
+      try { roots.push(app.getPath(key)); } catch {}
+    }
+    const skipDirs = new Set(['node_modules', 'appdata', '$recycle.bin', '.git']);
+    const deadline = Date.now() + 8000;
+    let scanned = 0;
+    let best = null;
+    const queue = Array.from(new Set(roots)).map((dir) => ({ dir, depth: 0 }));
+    while (queue.length && Date.now() < deadline && scanned < 60000) {
+      const { dir, depth } = queue.shift();
+      if (excludeDir && isWithinDir(excludeDir, dir)) continue;
+      let entries;
+      try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { continue; }
+      for (const entry of entries) {
+        scanned += 1;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (depth < 5 && !entry.name.startsWith('.') && !skipDirs.has(entry.name.toLowerCase())) {
+            queue.push({ dir: full, depth: depth + 1 });
+          }
+          continue;
+        }
+        const ext = path.extname(entry.name);
+        if (!entry.isFile() || !/^\.(?:jpe?g|png|webp)$/i.test(ext)) continue;
+        const stem = path.basename(entry.name, ext).toLowerCase();
+        if (stem !== wanted && slugify(stem) !== wantedSlug) continue;
+        try {
+          const mtime = (await fs.stat(full)).mtimeMs;
+          if (!best || mtime > best.mtime) best = { file: full, mtime };
+        } catch {}
+      }
+    }
+    return best ? best.file : null;
+  };
+
+  // Re-imports a scene from the original file it was imported from, with no
+  // dialog. When the scene has no remembered path (or it moved), looks for a
+  // file named after the scene in `hint.dirs`. Reports `missing` otherwise so
+  // the renderer can fall back to the file picker.
+  ipcMain.handle('media:reload-scene-image', async (_evt, project, sourcePath, hint) => {
+    const isImageFile = async (candidate) => {
+      if (typeof candidate !== 'string' || !path.isAbsolute(candidate)
+        || !/\.(?:jpe?g|png|webp)$/i.test(candidate)) return false;
+      try {
+        return (await fs.stat(candidate)).isFile();
+      } catch {
+        return false;
+      }
+    };
+    let resolved = (await isImageFile(sourcePath)) ? sourcePath : null;
+    if (!resolved) {
+      const dirs = [...(Array.isArray(hint?.dirs) ? hint.dirs : [])];
+      if (typeof sourcePath === 'string' && path.isAbsolute(sourcePath)) dirs.unshift(path.dirname(sourcePath));
+      resolved = await findSourceByName(hint?.name, dirs);
+      if (!resolved) resolved = await searchUserFoldersForScene(hint?.name, getProjectDir(project));
+    }
+    if (!resolved) return { missing: true };
+    const imported = await importReplacementImage(project, resolved);
+    return imported ? { missing: false, ...imported } : null;
   });
 
   ipcMain.handle('media:upload-logo', async (_evt, project) => {

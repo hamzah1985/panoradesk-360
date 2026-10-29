@@ -4,11 +4,19 @@ type SceneImport = {
   name: string;
   image: string;
   thumbnail: string;
+  sourcePath?: string;
 };
 
 type SceneImportResult = {
   projectPath: string;
   scenes: SceneImport[];
+};
+
+type SceneReplaceResult = {
+  projectPath: string;
+  image: string;
+  thumbnail: string;
+  sourcePath: string;
 };
 
 type AssetUploadResult = {
@@ -62,7 +70,8 @@ export interface DesktopApi {
   pickProjectDirectory: () => Promise<string | null>;
   importSceneImages: (project: Project) => Promise<SceneImportResult>;
   onSceneImportProgress: (callback: (progress: SceneImportProgress) => void) => () => void;
-  replaceSceneImage: (project: Project) => Promise<{ projectPath: string; image: string; thumbnail: string } | null>;
+  replaceSceneImage: (project: Project, startPath?: string) => Promise<SceneReplaceResult | null>;
+  reloadSceneImage: (project: Project, sourcePath: string | undefined, hint: { name: string; dirs: string[] }) => Promise<({ missing: true } | ({ missing: false } & SceneReplaceResult)) | null>;
   uploadLogo: (project: Project) => Promise<AssetUploadResult | null>;
   uploadFloorPlan: (project: Project) => Promise<AssetUploadResult | null>;
   checkProjectHealth: (project: Project, options?: Partial<ExportOptions>) => Promise<ProjectHealthResult>;

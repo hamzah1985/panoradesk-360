@@ -49,6 +49,8 @@ export interface Scene {
   name: string;
   image: string;
   thumbnail: string;
+  /** Original file this scene was imported from (desktop only); powers "Reload from original". */
+  sourcePath?: string;
   initialYaw: number;
   initialPitch: number;
   initialZoom: number;

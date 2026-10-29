@@ -168,6 +168,13 @@ async function boot() {
   const isMobileLike = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
     || (typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches);
 
+  // Phones/tablets use the same orbit code as desktop (drag, release coast,
+  // pinch zoom) so the feel is identical; only the zoom range differs.
+  const containerEl = document.getElementById('viewer');
+  const useCustomOrbit = containerEl instanceof HTMLElement;
+  const minFov = isMobileLike ? 30 : SHARED_VIEWER_MOTION.minFov;
+  const maxFov = isMobileLike ? 100 : SHARED_VIEWER_MOTION.maxFov;
+
   const first = (project.scenes || []).find((scene) => !!scene.image);
   const plugins: any[] = [
     [MarkersPlugin, { markers: [], clickEventOnMarker: true }],
@@ -184,12 +191,13 @@ async function boot() {
     defaultYaw: first?.initialYaw || 0,
     defaultPitch: first?.initialPitch || 0,
     ...SHARED_VIEWER_MOTION,
-    mousemove: isMobileLike ? true : SHARED_VIEWER_MOTION.mousemove,
-    moveInertia: isMobileLike ? true : SHARED_VIEWER_MOTION.moveInertia,
+    // Native viewer drag/inertia is only a fallback if the custom orbit cannot attach.
+    mousemove: useCustomOrbit ? SHARED_VIEWER_MOTION.mousemove : true,
+    moveInertia: useCustomOrbit ? SHARED_VIEWER_MOTION.moveInertia : true,
     moveSpeed: isMobileLike ? 1.3 : SHARED_VIEWER_MOTION.moveSpeed,
     zoomSpeed: isMobileLike ? 3 : SHARED_VIEWER_MOTION.zoomSpeed,
-    minFov: isMobileLike ? 30 : SHARED_VIEWER_MOTION.minFov,
-    maxFov: isMobileLike ? 100 : SHARED_VIEWER_MOTION.maxFov,
+    minFov,
+    maxFov,
     touchmove: true,
     touchmoveTwoFingers: false,
     loadingTxt: '',
@@ -202,13 +210,12 @@ async function boot() {
     plugins,
   });
 
-  const containerEl = document.getElementById('viewer');
-  const inertia = (!isMobileLike && containerEl instanceof HTMLElement)
-    ? attachViewerInertia(viewer as any, containerEl, {
+  const inertia = useCustomOrbit
+    ? attachViewerInertia(viewer as any, containerEl as HTMLElement, {
         alphaDragging: SHARED_VIEWER_INERTIA.alphaDragging,
         alphaIdle: SHARED_VIEWER_INERTIA.alphaIdle,
-        minFovDeg: SHARED_VIEWER_MOTION.minFov,
-        maxFovDeg: SHARED_VIEWER_MOTION.maxFov,
+        minFovDeg: minFov,
+        maxFovDeg: maxFov,
         onInteractionStart: () => setAutorotate(false),
       })
     : null;
@@ -235,7 +242,7 @@ async function boot() {
     try {
       viewer.setOptions?.({
         mousewheel: controlsEnabled ? SHARED_VIEWER_MOTION.mousewheel : false,
-        mousemove: controlsEnabled ? (isMobileLike ? true : SHARED_VIEWER_MOTION.mousemove) : false,
+        mousemove: controlsEnabled && !useCustomOrbit,
       });
     } catch { }
   };
@@ -324,6 +331,30 @@ async function boot() {
     loadingOverlay.style.display = 'none';
   }
 
+  // Slow navigation feedback: a small non-blocking pill, like the editor
+  // preview. The previous scene stays visible until the new panorama is ready
+  // and then cross-fades, instead of being hidden behind the full-screen
+  // loading overlay (which is kept for the first load and for errors).
+  let navPill: HTMLDivElement | null = null;
+
+  function showNavPill() {
+    if (!navPill) {
+      navPill = document.createElement('div');
+      navPill.setAttribute('role', 'status');
+      navPill.setAttribute('aria-live', 'polite');
+      navPill.style.cssText = 'position:fixed;left:50%;top:24px;transform:translateX(-50%);z-index:90;display:none;align-items:center;gap:8px;padding:6px 14px;border-radius:9999px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.6);color:rgba(255,255,255,.9);font:12px/1.2 system-ui,sans-serif;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:none';
+      const dot = document.createElement('span');
+      dot.style.cssText = 'width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite';
+      navPill.append(dot, document.createTextNode('Loading scene…'));
+      document.body.appendChild(navPill);
+    }
+    navPill.style.display = 'flex';
+  }
+
+  function hideNavPill() {
+    if (navPill) navPill.style.display = 'none';
+  }
+
   function showSceneLoadError(scene: ProjectScene, retry: () => void, canDismiss: boolean) {
     loadingOverlay.dataset.state = 'error';
     loadingOverlay.style.display = 'flex';
@@ -359,7 +390,7 @@ async function boot() {
         alternateButton.textContent = 'Open another scene';
         alternateButton.style.cssText = 'border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:8px 14px;cursor:pointer;background:transparent;color:inherit';
         alternateButton.addEventListener('click', () => {
-          setLoadingOverlay(`Loading ${alternateScene.name || 'scene'}...`, true);
+          setLoadingOverlay('Loading...', true);
           void updateScene(alternateScene.id, {
             skipTransition: true,
             initialLoad: true,
@@ -530,8 +561,22 @@ async function boot() {
     return [...navMarkers, ...infoMarkers];
   }
 
+  // Warm the panoramas this scene links to (background queue, 2 at a time) so
+  // clicking a hotspot or scene is a near-instant cross-fade. A navigation that
+  // needs one of them promotes it ahead of the queue.
+  function preloadNeighbours(scene: ProjectScene) {
+    const seen = new Set<string>();
+    for (const h of scene.hotspots || []) {
+      const targetId = String(h?.targetSceneId || '');
+      if (!targetId || targetId === scene.id || seen.has(targetId)) continue;
+      seen.add(targetId);
+      void preloadScenePanorama(targetId).catch(() => {});
+    }
+  }
+
   function replaceSceneMarkers(scene?: ProjectScene | null) {
     try {
+      if (scene) preloadNeighbours(scene);
       markersPlugin.setMarkers(scene ? buildSceneMarkers(scene) : []);
       if (stereoPlugin?.isEnabled?.() || navigationVrDesired === true) {
         markersPlugin.hideAllMarkers?.();
@@ -792,7 +837,7 @@ async function boot() {
     if (!options.initialLoad && !options.forceLoadingOverlay) {
       loaderTimer = setTimeout(() => {
         loaderTimer = null;
-        setLoadingOverlay(`Loading ${scene.name || 'scene'}...`, true);
+        showNavPill();
       }, 300);
     }
     setNavigationControlsEnabled(false);
@@ -801,9 +846,9 @@ async function boot() {
     applyControlLabels();
     replaceSceneMarkers(null);
     if (options.forceLoadingOverlay || loadingOverlay.dataset.state === 'error') {
-      setLoadingOverlay(`Loading ${scene.name || 'scene'}...`, true);
+      setLoadingOverlay('Loading...', true);
     } else if (options.initialLoad) {
-      setLoadingOverlay(`Loading ${scene.name || 'scene'}...`);
+      setLoadingOverlay('Loading...');
     }
     const restorePreviousScene = () => {
       currentSceneId = prevSceneId;
@@ -883,6 +928,7 @@ async function boot() {
       return false;
     } finally {
       if (loaderTimer) { clearTimeout(loaderTimer); loaderTimer = null; }
+      hideNavPill();
       if (!pendingNavigation) await finishNavigationVrChain();
       navigationInProgress = false;
       const displayedScene = getSceneById(currentSceneId);
@@ -895,7 +941,7 @@ async function boot() {
         showSceneLoadError(
           scene,
           () => {
-            setLoadingOverlay(`Loading ${scene.name || 'scene'}...`, true);
+            setLoadingOverlay('Loading...', true);
             void updateScene(scene.id, { ...options, forceReload: true, forceLoadingOverlay: true });
           },
           !!previousScene,
