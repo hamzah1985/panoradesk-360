@@ -1,7 +1,7 @@
 {
   "name": "panoradesk-360",
   "productName": "PanoraDesk 360",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
   "description": "Desktop editor for building interactive 360° virtual tours from panorama photos, exporting self-contained websites that run offline.",
   "keywords": [

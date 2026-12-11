@@ -238,7 +238,7 @@ function projectedFloorHotspotMarkers(
     {
       id: markerId,
       type: 'html',
-      html: `<div style="display:flex;flex-direction:column;align-items:center;"><div class="pd-hotspot-wrap"><div class="pd-floor-hotspot-hit" style="--pd-floor-hit-color:${alphaColor(color, 0.96)};--pd-floor-hit-glow:${alphaColor(color, 0.7)};--pd-floor-hit-speed:${pulseSpeed.toFixed(2)}s;--pd-floor-hit-size:${Math.max(42, Math.round(size * 0.72))}px;"></div></div>${alwaysLabel}</div>`,
+      html: `<div class="pd-preview-hotspot"><div class="pd-hotspot-wrap"><div class="pd-floor-hotspot-hit" style="--pd-floor-hit-color:${alphaColor(color, 0.96)};--pd-floor-hit-glow:${alphaColor(color, 0.7)};--pd-floor-hit-speed:${pulseSpeed.toFixed(2)}s;--pd-floor-hit-size:${Math.max(42, Math.round(size * 0.72))}px;"></div></div>${alwaysLabel}</div>`,
       position: { yaw: parsed.yaw, pitch: parsed.pitch },
       anchor: 'center center',
       tooltip,
@@ -393,8 +393,6 @@ export default function PreviewPlayer({ project, initialSceneId, onSceneChange, 
   const scenesRef = React.useRef(project.scenes);
   const showSceneNames = project.exportSettings?.showSceneNames ?? false;
   const [initialLoadStatus, setInitialLoadStatus] = React.useState<'loading' | 'ready' | 'error'>(initialScene ? 'loading' : 'ready');
-  const [navigationLoading, setNavigationLoading] = React.useState(false);
-  const navigationLoaderTimerRef = React.useRef<number | null>(null);
   const [navigationLoadError, setNavigationLoadError] = React.useState<NavigationLoadError | null>(null);
   const [activeInfoMarker, setActiveInfoMarker] = React.useState<Marker | null>(null);
 
@@ -497,7 +495,7 @@ export default function PreviewPlayer({ project, initialSceneId, onSceneChange, 
           : (thumb ? `<div class="pd-hotspot-preview"><img src="${escapeHtml(thumb)}" alt="" /></div>` : '');
         const tooltip = tooltipContent ? { content: tooltipContent, position: 'top center' } : undefined;
         const icon = normalizeHotspotIconId(raw?.icon || project.hotspotStyle?.iconType);
-        const labelTag = `<div class="pd-always-label pd-hotspot-mini-label-wrap" style="margin-top:6px;pointer-events:none;"><div class="pd-hotspot-mini-label">${escapeHtml(hotspotLabel)}</div></div>`;
+        const labelTag = `<div class="pd-always-label pd-hotspot-mini-label-wrap"><div class="pd-hotspot-mini-label">${escapeHtml(target.name)}</div></div>`;
 
         if (isProjectedFloorHotspotIcon(icon)) {
           return projectedFloorHotspotMarkers(raw, project, parsed, tooltip, labelTag);
@@ -515,7 +513,7 @@ export default function PreviewPlayer({ project, initialSceneId, onSceneChange, 
           raw?.ringCount ?? (project.hotspotStyle as any)?.ringCount,
           raw?.ringWidth ?? (project.hotspotStyle as any)?.ringWidth,
         );
-        const finalHtml = `<div style="display:flex;flex-direction:column;align-items:center;">${markerHtml}${labelTag}</div>`;
+        const finalHtml = `<div class="pd-preview-hotspot">${markerHtml}${labelTag}</div>`;
         return [{
           id: String(raw?.id ?? `${targetSceneId}-${yaw}-${pitch}`),
           type: 'html',
@@ -680,12 +678,6 @@ export default function PreviewPlayer({ project, initialSceneId, onSceneChange, 
     }
 
     isNavigatingRef.current = true;
-    // Only show the spinner when loading is not near-instant (preloaded scenes).
-    if (navigationLoaderTimerRef.current !== null) window.clearTimeout(navigationLoaderTimerRef.current);
-    navigationLoaderTimerRef.current = window.setTimeout(() => {
-      navigationLoaderTimerRef.current = null;
-      setNavigationLoading(true);
-    }, 300);
     setNavigationLoadError(null);
     setActiveInfoMarker(null);
     if (!hasLoadedPanoramaRef.current) setInitialLoadStatus('loading');
@@ -720,6 +712,7 @@ export default function PreviewPlayer({ project, initialSceneId, onSceneChange, 
       }
       const sceneZoom = Number.isFinite(Number(target.initialZoom)) ? Number(target.initialZoom) : 20;
       const completed = await setPanoramaBounded(viewer, resolveAssetSrc(project, target.image), {
+        showLoader: false,
         transition: {
           // Honour the hotspot's own fade time (same 500-2000 ms clamp as the editor).
           speed: Number.isFinite(Number(hint?.transitionDuration))
@@ -768,11 +761,6 @@ export default function PreviewPlayer({ project, initialSceneId, onSceneChange, 
         navigationAbortRef.current = null;
       }
       if (isCurrentNavigation()) {
-        if (navigationLoaderTimerRef.current !== null) {
-          window.clearTimeout(navigationLoaderTimerRef.current);
-          navigationLoaderTimerRef.current = null;
-        }
-        setNavigationLoading(false);
         if (!pendingNavigationRef.current) await finishNavigationVrChain();
         isNavigatingRef.current = false;
         setNavigationControlsEnabled(true);
@@ -1097,8 +1085,6 @@ export default function PreviewPlayer({ project, initialSceneId, onSceneChange, 
       initialLoadAbortRef.current?.abort();
       initialLoadAbortRef.current = null;
       preloaderRef.current.cancelAll();
-      if (navigationLoaderTimerRef.current !== null) window.clearTimeout(navigationLoaderTimerRef.current);
-      navigationLoaderTimerRef.current = null;
       window.removeEventListener('preview-request-current-scene', onPreviewRequestCurrent as EventListener);
       window.removeEventListener('preview-navigate-scene', onPreviewNavigate as EventListener);
       window.removeEventListener('preview-set-hotspots-visible', onPreviewSetHotspotsVisible as EventListener);
@@ -1122,12 +1108,6 @@ export default function PreviewPlayer({ project, initialSceneId, onSceneChange, 
   return (
     <div className="h-full w-full bg-black relative">
       <div ref={containerRef} className="h-full w-full" />
-      {navigationLoading && (
-        <div className="pointer-events-none absolute left-1/2 top-6 z-[110] -translate-x-1/2 flex items-center gap-2 rounded-full border border-white/20 bg-black/60 px-3.5 py-1.5 text-xs text-white/90 backdrop-blur-md" role="status" aria-live="polite">
-          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-          Loading scene…
-        </div>
-      )}
       {initialLoadStatus === 'error' && (
         <div data-preview-overlay className="absolute inset-0 z-[120] flex items-center justify-center bg-black/70 p-6 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-slate-950/95 p-6 text-center text-white shadow-2xl">

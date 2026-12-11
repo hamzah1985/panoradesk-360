@@ -38,7 +38,6 @@ interface HotspotData {
   ringCount?: number;
   ringWidth?: number;
   animation?: string;
-  label?: string;
   targetSceneId?: string;
   targetYaw?: number;
   targetPitch?: number;
@@ -97,6 +96,7 @@ interface Project {
     includeBranding?: boolean;
     showLoadingScreen?: boolean;
     showGallery?: boolean;
+    showSceneNames?: boolean;
   };
   scenes?: ProjectScene[];
 }
@@ -331,6 +331,32 @@ async function boot() {
     loadingOverlay.style.display = 'none';
   }
 
+  function waitForFirstPanoramaFrame(signal: AbortSignal) {
+    return new Promise<boolean>((resolve) => {
+      if (signal.aborted) {
+        resolve(false);
+        return;
+      }
+
+      let nextFrame = 0;
+      const finish = (rendered: boolean) => {
+        viewer.removeEventListener('render', onRender);
+        signal.removeEventListener('abort', onAbort);
+        if (nextFrame) window.cancelAnimationFrame(nextFrame);
+        resolve(rendered);
+      };
+      const onAbort = () => finish(false);
+      const onRender = () => {
+        // The texture is now drawn. Give the browser a paint before uncovering the canvas.
+        nextFrame = window.requestAnimationFrame(() => finish(true));
+      };
+
+      signal.addEventListener('abort', onAbort, { once: true });
+      viewer.addEventListener('render', onRender, { once: true });
+      viewer.needsUpdate();
+    });
+  }
+
   // Slow navigation feedback: a small non-blocking pill, like the editor
   // preview. The previous scene stays visible until the new panorama is ready
   // and then cross-fades, instead of being hidden behind the full-screen
@@ -469,13 +495,12 @@ async function boot() {
       const color = h?.color || project.hotspotStyle?.color || '#ffffff';
       const sizeValue = Number(h?.size ?? project.hotspotStyle?.size ?? 70);
       const size = Math.max(32, Math.min(240, Math.round(Number.isFinite(sizeValue) ? sizeValue : 70)));
-      const label = String(h?.label || '').trim();
-      const labelHtml = label
-        ? `<div style="margin-top:6px;pointer-events:none;max-width:180px;padding:4px 8px;border-radius:9999px;background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.28);box-shadow:0 2px 8px rgba(0,0,0,.35);color:#fff;font-size:11px;font-weight:700;line-height:1.2;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(label)}</div>`
+      const name = project.exportSettings?.showSceneNames
+        ? getSceneById(String(h.targetSceneId))?.name?.trim()
         : '';
-      const tooltip = label
-        ? { content: escapeHtml(label), position: 'top center' }
-        : undefined;
+      const withSceneName = (html: string) => name
+        ? `<div style="position:relative;display:flex;justify-content:center">${html}<div class="pd-export-scene-tag" style="position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:6px;pointer-events:none;max-width:180px;padding:4px 8px;border-radius:9999px;background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.28);box-shadow:0 2px 8px rgba(0,0,0,.35);color:#fff;font-size:11px;font-weight:700;line-height:1.2;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(name)}</div></div>`
+        : html;
       const markerData = {
         targetSceneId: h.targetSceneId,
         targetYaw: h.targetYaw,
@@ -492,13 +517,12 @@ async function boot() {
           yaw, pitch, h.id, icon, color, size,
           h?.pulseSpeed ?? project.hotspotStyle?.pulseSpeed,
           h?.ringCount ?? project.hotspotStyle?.ringCount,
-          markerData,
-          tooltip,
+          markerData, undefined,
         ) as any[];
-        if (labelHtml) {
+        if (name) {
           const hitMarker = projectedMarkers.find((marker) => marker?.id === h.id && typeof marker?.html === 'string');
           if (hitMarker) {
-            hitMarker.html = `<div style="display:flex;flex-direction:column;align-items:center">${hitMarker.html}${labelHtml}</div>`;
+            hitMarker.html = withSceneName(hitMarker.html);
           }
         }
         return projectedMarkers;
@@ -520,10 +544,9 @@ async function boot() {
       return [{
         id: h.id,
         type: 'html',
-        html: `<div style="display:flex;flex-direction:column;align-items:center">${wrapHotspotHtml(innerHtml, animation || '')}${labelHtml}</div>`,
+        html: withSceneName(wrapHotspotHtml(innerHtml, animation || '')),
         position: { yaw, pitch },
         anchor: 'center center',
-        tooltip,
         data: markerData,
       }];
     }) : [];
@@ -834,7 +857,7 @@ async function boot() {
     navigationInProgress = true;
     // Show the loading overlay only if the panorama is not near-instant.
     let loaderTimer: ReturnType<typeof setTimeout> | null = null;
-    if (!options.initialLoad && !options.forceLoadingOverlay) {
+    if (project.exportSettings?.showLoadingScreen && !options.initialLoad && !options.forceLoadingOverlay) {
       loaderTimer = setTimeout(() => {
         loaderTimer = null;
         showNavPill();
@@ -896,6 +919,7 @@ async function boot() {
         };
 
       const loadOk = await setPanoramaBounded(viewer, scene.image, {
+        showLoader: false,
         caption: scene.name,
         position: { yaw: targetYaw, pitch: targetPitch },
         defaultYaw: targetYaw,
@@ -913,6 +937,10 @@ async function boot() {
       stopViewerMotion();
       try { viewer.rotate({ yaw: targetYaw, pitch: targetPitch }); } catch { }
       try { viewer.zoom(sceneZoom); } catch { }
+      if (!prevSceneId && !(await waitForFirstPanoramaFrame(signal))) {
+        restorePreviousScene();
+        return false;
+      }
       currentSceneId = scene.id;
       loaded = true;
       syncGallerySelection(scene.id);

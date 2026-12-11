@@ -1019,9 +1019,19 @@
   box-shadow: 0 8px 24px rgba(2, 6, 23, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-/* Always-show label toggle: .pd-always-label is hidden by default, shown when container has .pd-labels-visible */
+.pd-preview-hotspot {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
 .pd-always-label {
   display: none;
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-top: 6px;
+  transform: translateX(-50%);
 }
 
 .pd-labels-visible .pd-always-label {

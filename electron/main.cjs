@@ -1334,11 +1334,11 @@ function generateExportStyle(theme) {
 `;
 }
 
-function generateExportHtml() {
+function generateExportHtml(showLoadingScreen) {
   return `<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'/><meta name='viewport' content='width=device-width,initial-scale=1.0,viewport-fit=cover'/><meta name='theme-color' content='#000000'/><meta name='apple-mobile-web-app-capable' content='yes'/><meta name='apple-mobile-web-app-status-bar-style' content='black-translucent'/><title>PanoraDesk 360 Tour</title>
 <link rel='stylesheet' href='./vendor/psv.css'/>
 <link rel='stylesheet' href='./assets/style.css'/></head><body>
-<div id='loadingOverlay'><div class='box'><div class='spinner'></div><div id='loadingText'>Loading tour...</div></div></div>
+<div id='loadingOverlay'${showLoadingScreen ? '' : " style='display:none'"}><div class='box'><div class='spinner'></div><div id='loadingText'>Loading tour...</div></div></div>
 <div id='viewer'></div>
 <div id='branding' hidden><img id='brandLogo' alt='logo' hidden/><div class='title' id='brandTitle'></div><div class='sub' id='brandSub'></div></div>
 <div id='sceneIntro'><h3 id='sceneIntroTitle'></h3><p id='sceneIntroDescription'></p></div>
@@ -2026,7 +2026,7 @@ async function performExport(project, options, targetBaseDir, destination = {}) 
     })),
   };
 
-  await fs.writeFile(path.join(exportDir, 'index.html'), generateExportHtml(), 'utf-8');
+  await fs.writeFile(path.join(exportDir, 'index.html'), generateExportHtml(effectiveOptions.showLoadingScreen), 'utf-8');
   await fs.writeFile(path.join(exportDir, 'README.md'), generateReadme(project, exportFolderName, effectiveOptions), 'utf-8');
   await fs.writeFile(path.join(assetsDir, 'style.css'), generateExportStyle(effectiveOptions.template), 'utf-8');
   await fs.writeFile(path.join(assetsDir, 'tour.json'), JSON.stringify(exportProject, null, 2), 'utf-8');

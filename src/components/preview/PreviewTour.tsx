@@ -98,6 +98,7 @@ const PreviewTour = () => {
           className={`p-2.5 backdrop-blur-md text-white rounded-xl transition-all border shadow-2xl ${showLabels ? 'bg-white/20 border-white/30' : 'bg-black/45 border-white/10 hover:bg-black/65'}`}
           title={showLabels ? 'Hide hotspot labels' : 'Always show hotspot labels'}
           aria-label={showLabels ? 'Hide hotspot labels' : 'Always show hotspot labels'}
+          aria-pressed={showLabels}
         >
           <Tag className="w-4 h-4" />
         </button>

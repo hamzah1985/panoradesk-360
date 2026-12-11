@@ -4,7 +4,7 @@ A desktop editor for building interactive 360° virtual tours from panorama phot
 
 Windows desktop app built with Electron, React, and [Photo Sphere Viewer](https://photo-sphere-viewer.js.org/).
 
-> **Status:** first public release. Windows x64 only. The installer is not code-signed yet, so Windows SmartScreen will warn on first run — choose *More info → Run anyway*.
+> **Latest release:** [v1.2.2](../../releases/tag/v1.2.2). Windows x64 only. The installer is not code-signed yet, so Windows SmartScreen will warn on first run — choose *More info → Run anyway*.
 
 ## Features
 
