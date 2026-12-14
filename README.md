@@ -8,7 +8,8 @@ Windows desktop app built with Electron, React, and [Photo Sphere Viewer](https:
 
 ## Features
 
-- Import equirectangular panoramas straight from disk; they're downscaled and thumbnailed automatically
+- Import JPG, PNG, or WebP panoramas with **Bulk Import Scenes**. Builds from `main` also accept multiple files dropped anywhere on the **Scenes** panel.
+- Right-click a scene and choose **Replace image…** to swap its panorama while keeping the saved view, markers, floor-plan pin, and incoming and outgoing hotspot links. Use **Ctrl+Z** to undo the swap.
 - Place navigation hotspots between scenes, with paired return links kept in sync
 - Info markers, per-scene intro text, and a configurable hotspot style system
 - Floor plan view with clickable scene pins

@@ -63,7 +63,7 @@ function canonicalProjectAssetKey(projectPath: string, assetPath: string): strin
 }
 
 async function resizeSceneImage(dataUrl: string, maxEdge = SCENE_IMPORT_MAX_EDGE): Promise<string> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
       try {
@@ -89,7 +89,7 @@ async function resizeSceneImage(dataUrl: string, maxEdge = SCENE_IMPORT_MAX_EDGE
         resolve(dataUrl);
       }
     };
-    img.onerror = () => resolve(dataUrl);
+    img.onerror = () => reject(new Error('Could not decode the panorama.'));
     img.src = dataUrl;
   });
 }
@@ -127,6 +127,7 @@ const LeftSidebar = () => {
   const [renamingSceneId, setRenamingSceneId] = React.useState<string | null>(null);
   const [renameValue, setRenameValue] = React.useState('');
   const [contextMenu, setContextMenu] = React.useState<{ x: number; y: number; sceneId: string } | null>(null);
+  const contextMenuRef = React.useRef<HTMLDivElement>(null);
   const [hoveredScene, setHoveredScene] = React.useState<{ id: string; y: number } | null>(null);
   const [isDragOverFiles, setIsDragOverFiles] = React.useState(false);
   const [importProgress, setImportProgress] = React.useState<SceneImportProgress | null>(null);
@@ -252,10 +253,13 @@ const LeftSidebar = () => {
     });
   }, [project?.scenes]);
 
-  const handleDesktopImport = async () => {
+  const handleDesktopImport = async (files?: File[]) => {
     const desktop = getDesktopApi();
     if (!desktop || !project) return;
-    if (activeDesktopImportRef.current !== null) return;
+    if (activeDesktopImportRef.current !== null) {
+      pushToast('info', 'Wait for the current scene import to finish.');
+      return;
+    }
 
     const ownerProject = project;
     const ownerProjectId = ownerProject.id;
@@ -268,7 +272,7 @@ const LeftSidebar = () => {
     );
 
     await runProjectOperation(ownerProjectId, async () => {
-      setImportProgress({ stage: 'start', total: 0, current: 0, currentFile: null });
+      setImportProgress({ stage: 'start', total: files?.length ?? 0, current: 0, currentFile: null });
       let unsubscribeProgress = () => {};
       if (desktop.onSceneImportProgress) {
         unsubscribeProgress = desktop.onSceneImportProgress((progress) => {
@@ -277,7 +281,7 @@ const LeftSidebar = () => {
         desktopProgressCleanupRef.current = unsubscribeProgress;
       }
       try {
-        const imported = await desktop.importSceneImages(ownerProject);
+        const imported = await desktop.importSceneImages(ownerProject, files);
         if (!ownsOperation()) return;
         const importedPath = imported?.projectPath;
         const importedScenes = Array.isArray(imported?.scenes) ? imported.scenes : [];
@@ -300,7 +304,9 @@ const LeftSidebar = () => {
           pushToast('info', 'No scenes were imported.');
         }
       } catch {
-        if (ownsOperation()) pushToast('error', 'Failed to import scenes');
+        if (ownsOperation()) pushToast('error', files
+          ? 'Could not import the dropped images. Check that the files are available locally.'
+          : 'Failed to import scenes');
       } finally {
         unsubscribeProgress();
         if (desktopProgressCleanupRef.current === unsubscribeProgress) {
@@ -418,21 +424,23 @@ const LeftSidebar = () => {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
       setDragOverIndex(getReorderTarget(e.clientY));
-      return;
     }
+  };
+
+  const handleFileDragOver = (e: React.DragEvent) => {
     if (!isExternalFileDrag(e)) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
     setIsDragOverFiles(true);
   };
 
-  const handleListDragLeave = (e: React.DragEvent) => {
+  const handleFileDragLeave = (e: React.DragEvent) => {
     if (!e.currentTarget.contains(e.relatedTarget as Node)) {
       setIsDragOverFiles(false);
     }
   };
 
-  const handleListDrop = async (e: React.DragEvent) => {
+  const handleListDrop = (e: React.DragEvent) => {
     // Commit a scene reorder dropped anywhere in the list (including the gaps a
     // card-level onDrop would miss). The per-card onDrop handlers were removed
     // so this is the single place a reorder is applied.
@@ -447,18 +455,30 @@ const LeftSidebar = () => {
       setDragOverIndex(null);
       dragFromIndex.current = null;
       draggedIndicesRef.current = new Set();
-      setIsDragOverFiles(false);
-      return;
     }
+  };
+
+  const handleFileDrop = async (e: React.DragEvent) => {
     setIsDragOverFiles(false);
     if (!isExternalFileDrag(e)) return;
     e.preventDefault();
-    const desktop = getDesktopApi();
-    if (desktop) return;
     // Some desktop drag sources omit MIME type, so also recognize supported
     // image extensions instead of silently discarding valid panoramas.
-    const files = Array.from(e.dataTransfer.files).filter((file) => isSupportedImageFile(file as File)) as File[];
-    await processImportedFiles(files);
+    const desktop = getDesktopApi();
+    const droppedFiles = Array.from<File>(e.dataTransfer.files);
+    const files = droppedFiles.filter((file) =>
+      desktop ? SUPPORTED_IMAGE_EXTENSION.test(file.name) : isSupportedImageFile(file)
+    );
+    if (!files.length) {
+      pushToast('error', 'Drop JPG, PNG, or WebP images to import scenes.');
+      return;
+    }
+    if (files.length < droppedFiles.length) pushToast('info', 'Some files were skipped because their image format is not supported.');
+    if (desktop) {
+      await handleDesktopImport(files);
+    } else {
+      await processImportedFiles(files);
+    }
   };
 
   const confirmDeleteSceneFromDisk = (sceneId: string) => {
@@ -603,15 +623,17 @@ const LeftSidebar = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [filteredScenes, selectedSceneIds, renamingSceneId, currentSceneId, setCurrentScene]);
 
-  const contextMenuPos = React.useMemo(() => {
-    if (!contextMenu) return null;
-    const menuWidth = 176;
-    const menuHeight = 230;
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-    const left = Math.max(8, Math.min(contextMenu.x, viewportWidth - menuWidth - 8));
-    const top = Math.max(8, Math.min(contextMenu.y, viewportHeight - menuHeight - 8));
-    return { left, top };
+  React.useLayoutEffect(() => {
+    const menu = contextMenuRef.current;
+    if (!contextMenu || !menu) return;
+    const positionMenu = () => {
+      const { width, height } = menu.getBoundingClientRect();
+      menu.style.left = Math.max(8, Math.min(contextMenu.x, window.innerWidth - width - 8)) + 'px';
+      menu.style.top = Math.max(8, Math.min(contextMenu.y, window.innerHeight - height - 8)) + 'px';
+    };
+    positionMenu();
+    window.addEventListener('resize', positionMenu);
+    return () => window.removeEventListener('resize', positionMenu);
   }, [contextMenu]);
 
   const toggleSceneSelection = (sceneId: string, keepExisting: boolean, isShift = false) => {
@@ -700,7 +722,7 @@ const LeftSidebar = () => {
     if (state.project?.id !== ownerProjectId || !state.project.scenes.some((s) => s.id === sceneId)) return;
     if (projectPath && projectPath !== state.project.path) state.updateProject({ path: projectPath });
     useProjectStore.getState().updateScene(sceneId, update);
-    pushToast('success', 'Scene image replaced');
+    pushToast('success', 'Image replaced. Scene settings and hotspot links preserved.');
   };
 
   const knownSourceDirs = (): string[] => {
@@ -791,7 +813,7 @@ const LeftSidebar = () => {
     setSelectedSceneIds([sceneId]);
   };
 
-  const previewScene = hoveredScene && !draggingId
+  const previewScene = hoveredScene && !draggingId && !contextMenu
     ? project?.scenes.find((s) => s.id === hoveredScene.id)
     : null;
   const progressPercent = importProgress && importProgress.total > 0
@@ -800,7 +822,20 @@ const LeftSidebar = () => {
   const isImporting = !!importProgress;
 
   return (
-    <aside className="w-72 bg-sidebar flex flex-col h-full border-r border-border-dark text-white shadow-2xl z-30">
+    <aside
+      className="relative w-72 bg-sidebar flex flex-col h-full border-r border-border-dark text-white shadow-2xl z-30"
+      onDragOver={handleFileDragOver}
+      onDragLeave={handleFileDragLeave}
+      onDrop={handleFileDrop}
+    >
+      {isDragOverFiles && (
+        <div className="absolute inset-2 z-10 rounded-xl border-2 border-dashed border-primary/60 bg-slate-950/80 flex items-center justify-center pointer-events-none">
+          <div className="text-center">
+            <Upload className="w-8 h-8 text-primary mx-auto mb-2 opacity-80" />
+            <p className="text-sm font-semibold text-primary">Drop panoramas to import</p>
+          </div>
+        </div>
+      )}
       <div className="p-4 border-b border-border-dark">
         <div className="flex items-center gap-2"><Layers className="w-5 h-5 text-primary" /><h2 className="font-bold text-sm uppercase tracking-widest text-slate-400">Scenes</h2></div>
         <input ref={fileInputRef} type="file" className="hidden" accept="image/*" multiple onChange={handleImport} />
@@ -854,19 +889,10 @@ const LeftSidebar = () => {
       )}
       <div
         ref={sceneListScrollRef}
-        className={cn('flex-1 overflow-y-auto custom-scrollbar-dark p-3 space-y-2 relative transition-colors', isDragOverFiles && 'bg-primary/5')}
+        className="flex-1 overflow-y-auto custom-scrollbar-dark p-3 space-y-2 relative"
         onDragOver={handleListDragOver}
-        onDragLeave={handleListDragLeave}
         onDrop={handleListDrop}
       >
-        {isDragOverFiles && (
-          <div className="absolute inset-2 z-10 rounded-xl border-2 border-dashed border-primary/60 bg-primary/10 flex items-center justify-center pointer-events-none">
-            <div className="text-center">
-              <Upload className="w-8 h-8 text-primary mx-auto mb-2 opacity-80" />
-              <p className="text-sm font-semibold text-primary">Drop panoramas to import</p>
-            </div>
-          </div>
-        )}
         {project?.scenes.length === 0 ? (
           <div className="text-center py-12 px-4"><div className="w-12 h-12 bg-slate-800 flex items-center justify-center rounded-2xl mx-auto mb-4"><ImageIcon className="w-6 h-6 text-slate-600" /></div><p className="text-sm text-slate-500 font-medium">No scenes yet. Import your first 360 panorama.</p></div>
         ) : (
@@ -1019,8 +1045,8 @@ const LeftSidebar = () => {
 
       {contextMenu && (
         <div
-          className="fixed z-[180] w-44 rounded-lg border border-slate-700 bg-slate-900 py-1 shadow-2xl"
-          style={contextMenuPos || { left: contextMenu.x, top: contextMenu.y }}
+          ref={contextMenuRef}
+          className="fixed z-[180] w-56 max-h-[calc(100vh-16px)] overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 py-1 shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           <button onClick={() => { setCurrentScene(contextMenu.sceneId); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800 rounded">Open scene</button>
@@ -1033,7 +1059,13 @@ const LeftSidebar = () => {
           >
             Rename
           </button>
-          <button onClick={() => { void replaceSceneImage(contextMenu.sceneId); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800 rounded">Replace image…</button>
+          <button
+            onClick={() => { void replaceSceneImage(contextMenu.sceneId); setContextMenu(null); }}
+            className="w-full text-left px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800 rounded"
+          >
+            Replace image…
+            <span className="block text-[11px] leading-4 text-slate-400">Keeps settings and hotspot links</span>
+          </button>
           {getDesktopApi() && (
             <button
               onClick={() => { void reloadSceneFromSource(contextMenu.sceneId); setContextMenu(null); }}

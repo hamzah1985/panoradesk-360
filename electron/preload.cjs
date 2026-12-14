@@ -8,7 +8,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openProjectFile: (filePath) => ipcRenderer.invoke('projects:open-file', filePath),
   getPathForFile: (file) => webUtils.getPathForFile(file),
   pickProjectDirectory: () => ipcRenderer.invoke('projects:pick-directory'),
-  importSceneImages: (project) => ipcRenderer.invoke('media:import-scenes', project),
+  importSceneImages: (project, files) => {
+    // Only native files supplied by a drop can provide paths for this import.
+    const paths = files?.map((file) => webUtils.getPathForFile(file));
+    return ipcRenderer.invoke('media:import-scenes', project, paths);
+  },
   replaceSceneImage: (project, hint) => ipcRenderer.invoke('media:replace-scene-image', project, hint),
   reloadSceneImage: (project, sourcePath, hint) => ipcRenderer.invoke('media:reload-scene-image', project, sourcePath, hint),
   uploadLogo: (project) => ipcRenderer.invoke('media:upload-logo', project),

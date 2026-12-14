@@ -811,11 +811,13 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   updateScene: (id, updates) => {
     const { project, historyPast } = get();
     if (!project) return;
-    const nextProject = enforceHotspotIntegrity({
+    const updated = {
       ...project,
       scenes: project.scenes.map((s) => (s.id === id ? { ...s, ...updates } : s)),
       modifiedDate: new Date().toISOString(),
-    });
+    };
+    // Replacing a panorama must not re-pair or normalize any navigation links.
+    const nextProject = 'hotspots' in updates || 'id' in updates ? enforceHotspotIntegrity(updated) : updated;
     set({ historyPast: [...historyPast, project].slice(-100), historyFuture: [], project: nextProject });
   },
   updateSceneOrientation: (id, yaw, pitch) => { const { project, historyPast } = get(); if (!project) return; set({ historyPast: [...historyPast, project].slice(-100), historyFuture: [], project: { ...project, scenes: project.scenes.map((s) => (s.id === id ? { ...s, initialYaw: yaw, initialPitch: pitch } : s)), modifiedDate: new Date().toISOString() } }); },

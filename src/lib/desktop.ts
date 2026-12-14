@@ -68,7 +68,7 @@ export interface DesktopApi {
   openProjectFile: (filePath: string) => Promise<Project | null>;
   getPathForFile?: (file: File) => string;
   pickProjectDirectory: () => Promise<string | null>;
-  importSceneImages: (project: Project) => Promise<SceneImportResult>;
+  importSceneImages: (project: Project, files?: File[]) => Promise<SceneImportResult>;
   onSceneImportProgress: (callback: (progress: SceneImportProgress) => void) => () => void;
   replaceSceneImage: (project: Project, startPath?: string) => Promise<SceneReplaceResult | null>;
   reloadSceneImage: (project: Project, sourcePath: string | undefined, hint: { name: string; dirs: string[] }) => Promise<({ missing: true } | ({ missing: false } & SceneReplaceResult)) | null>;

@@ -1024,7 +1024,7 @@ async function writeResizedJpeg(sourcePath, outPath, maxEdge, quality) {
   }
 }
 
-async function importSceneImageToProject(projectDir, sourcePath, targetSubfolder, { maxEdge, quality }) {
+async function importSceneImageToProject(projectDir, sourcePath, targetSubfolder, { maxEdge, quality, requireDecode = false }) {
   const folder = path.join(projectDir, targetSubfolder);
   await ensureDir(folder);
   const jpgBaseName = `${path.basename(sourcePath, path.extname(sourcePath))}.jpg`;
@@ -1036,6 +1036,7 @@ async function importSceneImageToProject(projectDir, sourcePath, targetSubfolder
   try {
     await fs.rm(dest, { force: true });
   } catch {}
+  if (requireDecode) throw new Error('Could not decode the replacement panorama.');
   return copyImageToProject(projectDir, sourcePath, targetSubfolder);
 }
 
@@ -3065,12 +3066,18 @@ app.whenReady().then(async () => {
     return result.filePaths[0];
   });
 
-  ipcMain.handle('media:import-scenes', async (_evt, project) => {
-    const result = await dialog.showOpenDialog({
-      properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }],
-    });
-    if (result.canceled || result.filePaths.length === 0) {
+  ipcMain.handle('media:import-scenes', async (_evt, project, filePaths) => {
+    if (filePaths === undefined) {
+      const result = await dialog.showOpenDialog({
+        properties: ['openFile', 'multiSelections'],
+        filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }],
+      });
+      filePaths = result.canceled ? [] : result.filePaths;
+    } else if (!Array.isArray(filePaths) || filePaths.some((filePath) =>
+      typeof filePath !== 'string' || !path.isAbsolute(filePath) || !/\.(?:jpe?g|png|webp)$/i.test(filePath))) {
+      throw new Error('Invalid scene image paths.');
+    }
+    if (!filePaths.length) {
       return { projectPath: getProjectDir(project), scenes: [] };
     }
 
@@ -3090,7 +3097,7 @@ app.whenReady().then(async () => {
       const projectDir = await ensureProjectScaffold(project);
       const items = [];
       const createdFiles = [];
-      const total = result.filePaths.length;
+      const total = filePaths.length;
       const requestedIdentityKey = await projectIdentityKey(requestedProjectDir, project?.id);
       const assertImportIsActive = () => {
         if (_evt.sender.isDestroyed()) throw new Error('Scene import was canceled because the app window closed.');
@@ -3113,9 +3120,9 @@ app.whenReady().then(async () => {
           currentFile: null,
         });
 
-        for (let index = 0; index < result.filePaths.length; index += 1) {
+        for (let index = 0; index < total; index += 1) {
           assertImportIsActive();
-          const sourcePath = result.filePaths[index];
+          const sourcePath = filePaths[index];
           _evt.sender.send('media:import-scenes-progress', {
             stage: 'processing',
             total,
@@ -3180,11 +3187,13 @@ app.whenReady().then(async () => {
         const image = await importSceneImageToProject(projectDir, sourcePath, 'panoramas', {
           maxEdge: SCENE_IMPORT_MAX_EDGE,
           quality: SCENE_IMPORT_JPEG_QUALITY,
+          requireDecode: true,
         });
         createdFiles.push(projectAbsolute(projectDir, image));
         const thumbnail = await importSceneImageToProject(projectDir, sourcePath, 'thumbnails', {
           maxEdge: SCENE_THUMBNAIL_MAX_EDGE,
           quality: SCENE_THUMBNAIL_JPEG_QUALITY,
+          requireDecode: true,
         });
         createdFiles.push(projectAbsolute(projectDir, thumbnail));
         return { projectPath: projectDir, image, thumbnail, sourcePath };
