@@ -1,23 +1,10 @@
 import React from 'react';
 import { X, Download, ShieldCheck, PlayCircle, FolderOpen, Loader2, RefreshCw, Monitor } from 'lucide-react';
 import { useProjectStore, checkProjectHealth, exportProjectWebsite, previewExport, openPathInFileManager, getInlinePreviewUrl, releaseInlinePreview } from '../../store/projectStore';
-import { ExportOptions } from '../../lib/desktop';
+import { buildExportOptionsFromProject, ExportOptions } from '../../lib/desktop';
 import { useUiStore } from '../../store/uiStore';
 import { useEscapeClose } from '../../hooks/useEscapeClose';
 import type { Project } from '../../types';
-
-function buildExportOptionsFromProject(project: any): ExportOptions {
-  return {
-    includeBranding: project?.exportSettings?.includeBranding ?? false,
-    includeFloorPlan: project?.exportSettings?.showFloorPlan ?? false,
-    includeGallery: project?.exportSettings?.showGallery ?? true,
-    template: project?.exportSettings?.exportTemplate ?? 'minimal',
-    imageOptimization: project?.exportSettings?.imageOptimization ?? 'balanced',
-    showLoadingScreen: project?.exportSettings?.showLoadingScreen ?? false,
-    zipOutput: true,
-    iframe: { width: '100%', height: '720', allowFullscreen: true },
-  };
-}
 
 function toErrorMessage(error: unknown, fallback: string) {
   if (error instanceof Error && error.message) return error.message;

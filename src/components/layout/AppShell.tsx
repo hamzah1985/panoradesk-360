@@ -103,7 +103,7 @@ const AppShell = () => {
             {isFloorPlanOpen && <FloorPlanPanel onClose={() => setIsFloorPlanOpen(false)} />}
 
             {/* Tool pill — left edge so it never blocks center panorama content */}
-            <div className="absolute bottom-5 left-4 z-30 flex items-center gap-1 bg-slate-900/90 backdrop-blur border border-slate-700 rounded-2xl px-2 py-1.5 shadow-xl">
+            <div className="pd-chrome absolute bottom-5 left-4 z-30 flex items-center gap-1 bg-slate-900/95 backdrop-blur border border-border-dark rounded-2xl px-2 py-1.5 shadow-xl">
               {tools.map((tool) => (
                 <button
                   key={tool.id}
@@ -118,7 +118,7 @@ const AppShell = () => {
                   className={cn(
                     'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all',
                     activeTool === tool.id
-                      ? 'bg-slate-700 text-white shadow-inner'
+                      ? 'pd-action shadow-sm'
                       : 'text-slate-400 hover:text-white hover:bg-slate-800',
                     !tool.enabled && 'opacity-40 cursor-not-allowed hover:text-slate-400 hover:bg-transparent',
                   )}
@@ -130,7 +130,7 @@ const AppShell = () => {
             </div>
 
             {/* Viewer utility buttons — bottom-right overlay, replacing the bottom toolbar */}
-            <div className="absolute bottom-5 right-4 z-30 flex items-center gap-1 bg-slate-900/90 backdrop-blur border border-slate-700 rounded-2xl px-2 py-1.5 shadow-xl">
+            <div className="pd-chrome absolute bottom-5 right-4 z-30 flex items-center gap-1 bg-slate-900/95 backdrop-blur border border-border-dark rounded-2xl px-2 py-1.5 shadow-xl">
               <button
                 disabled={!hasScene}
                 onClick={() => window.dispatchEvent(new CustomEvent('toggle-gallery'))}
@@ -152,7 +152,7 @@ const AppShell = () => {
                 )}
               >
                 <MapIcon className="w-3.5 h-3.5" />
-                Floorplan
+                Floor plan
               </button>
             </div>
           </div>

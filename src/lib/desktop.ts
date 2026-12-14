@@ -1,4 +1,12 @@
 import { Project } from '../types';
+import type { z } from 'zod';
+
+type Tools = typeof import('../../electron/mcp-tools.cjs');
+type Catalog = Tools['reads'] & Tools['edits'];
+export type McpCommand = {
+  [K in keyof Catalog]: { name: K; args: z.infer<Extract<Catalog[K][number], z.ZodType>>; revision: number }
+}[keyof Catalog];
+export type McpStatus = { enabled: boolean; allowEdits: boolean; revision: number; url: string; error: string };
 
 type SceneImport = {
   name: string;
@@ -46,6 +54,19 @@ export type ExportOptions = {
   };
 };
 
+export function buildExportOptionsFromProject(project: Project): ExportOptions {
+  return {
+    includeBranding: project?.exportSettings?.includeBranding ?? false,
+    includeFloorPlan: project?.exportSettings?.showFloorPlan ?? false,
+    includeGallery: project?.exportSettings?.showGallery ?? true,
+    template: project?.exportSettings?.exportTemplate ?? 'minimal',
+    imageOptimization: project?.exportSettings?.imageOptimization ?? 'balanced',
+    showLoadingScreen: project?.exportSettings?.showLoadingScreen ?? false,
+    zipOutput: true,
+    iframe: { width: '100%', height: '720', allowFullscreen: true },
+  };
+}
+
 export type ExportResult = {
   canceled: boolean;
   exportDir?: string;
@@ -61,6 +82,9 @@ export type ProjectHealthResult = {
 };
 
 export interface DesktopApi {
+  mcpSettings: (action: 'status' | 'configure' | 'rotate' | 'copy-config' | 'copy-token',
+    options?: Pick<McpStatus, 'enabled' | 'allowEdits'>) => Promise<McpStatus>;
+  onMcpCommand: (handler: (command: McpCommand) => Promise<unknown>) => () => void;
   listProjects: () => Promise<Project[]>;
   deleteProject: (projectId: string, projectPath?: string) => Promise<boolean>;
   saveProject: (project: Project) => Promise<Project>;

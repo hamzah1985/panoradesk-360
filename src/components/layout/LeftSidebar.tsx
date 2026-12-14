@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image as ImageIcon, Trash2, Layers, Copy, ArrowUp, ArrowDown, GripVertical, Upload, HardDrive } from 'lucide-react';
+import { Image as ImageIcon, Layers, GripVertical, Upload, Ellipsis, ImagePlus } from 'lucide-react';
 import { runProjectOperation, useProjectStore } from '../../store/projectStore';
 import { cn } from '../../lib/utils';
 import { getDesktopApi, SceneImportProgress } from '../../lib/desktop';
@@ -823,25 +823,32 @@ const LeftSidebar = () => {
 
   return (
     <aside
-      className="relative w-72 bg-sidebar flex flex-col h-full border-r border-border-dark text-white shadow-2xl z-30"
+      className="pd-chrome relative w-72 shrink-0 bg-sidebar flex flex-col h-full border-r border-border-dark z-30"
+      onDragEnter={handleFileDragOver}
       onDragOver={handleFileDragOver}
       onDragLeave={handleFileDragLeave}
       onDrop={handleFileDrop}
     >
       {isDragOverFiles && (
-        <div className="absolute inset-2 z-10 rounded-xl border-2 border-dashed border-primary/60 bg-slate-950/80 flex items-center justify-center pointer-events-none">
+        <div className="absolute inset-2 z-10 rounded-xl border-2 border-dashed border-primary/60 bg-slate-900/95 flex items-center justify-center pointer-events-none">
           <div className="text-center">
             <Upload className="w-8 h-8 text-primary mx-auto mb-2 opacity-80" />
             <p className="text-sm font-semibold text-primary">Drop panoramas to import</p>
           </div>
         </div>
       )}
-      <div className="p-4 border-b border-border-dark">
-        <div className="flex items-center gap-2"><Layers className="w-5 h-5 text-primary" /><h2 className="font-bold text-sm uppercase tracking-widest text-slate-400">Scenes</h2></div>
+      <div className="h-14 px-4 shrink-0 border-b border-border-dark flex items-center gap-2">
+        <Layers className="w-4 h-4 text-primary" />
+        <h2 className="font-semibold text-[15px]">Scenes</h2>
+        <span className="rounded-md bg-slate-800 px-2 text-xs font-semibold text-slate-400">{filteredScenes.length}</span>
+        {filteredScenes.length > 0 && (
+          <button type="button" className="ml-auto text-xs text-slate-400 hover:text-primary"
+            onClick={() => setSelectedSceneIds(filteredScenes.map(s => s.id))}>Select All</button>
+        )}
         <input ref={fileInputRef} type="file" className="hidden" accept="image/*" multiple onChange={handleImport} />
         <input ref={replaceInputRef} type="file" className="hidden" accept="image/*" onChange={handleReplaceFile} />
       </div>
-      <div className="px-4 pt-3 pb-2 border-b border-border-dark">
+      <div className="px-3 pt-3">
         <button
           type="button"
           onClick={() => {
@@ -854,7 +861,7 @@ const LeftSidebar = () => {
             }
           }}
           disabled={isImporting}
-          className="w-full text-xs font-semibold uppercase tracking-wider rounded-lg px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+          className="w-full text-[13px] font-semibold rounded-xl border border-dashed border-primary/60 px-3 py-2.5 bg-primary/5 hover:bg-primary/15 text-primary flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <Upload className="w-3.5 h-3.5" />
           {isImporting ? 'Importing...' : 'Bulk Import Scenes'}
@@ -889,7 +896,10 @@ const LeftSidebar = () => {
       )}
       <div
         ref={sceneListScrollRef}
+        // Keep the list as the drop target while the animated cards move
+        // under the pointer. Otherwise a quick release can miss the drop.
         className="flex-1 overflow-y-auto custom-scrollbar-dark p-3 space-y-2 relative"
+        onDragEnter={handleListDragOver}
         onDragOver={handleListDragOver}
         onDrop={handleListDrop}
       >
@@ -899,8 +909,9 @@ const LeftSidebar = () => {
           filteredScenes.map((scene, index) => (
             <div
               key={scene.id}
-              draggable
+              draggable={renamingSceneId !== scene.id}
               onDragStart={(e) => {
+                setContextMenu(null);
                 if (!selectedSceneIds.includes(scene.id)) {
                   setSelectedSceneIds([scene.id]);
                   lastClickedRef.current = scene.id;
@@ -937,13 +948,16 @@ const LeftSidebar = () => {
                 toggleSceneSelection(scene.id, e.ctrlKey || e.metaKey, e.shiftKey);
                 if (!e.shiftKey) setCurrentScene(scene.id);
               }}
-              onDoubleClick={() => startRenameScene(scene.id, scene.name)}
+              onDoubleClick={(e) => {
+                if (!(e.target as Element).closest('button, input')) startRenameScene(scene.id, scene.name);
+              }}
               onMouseEnter={(e) => {
                 const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
                 setHoveredScene({ id: scene.id, y: rect.top + rect.height / 2 });
               }}
               onMouseLeave={() => setHoveredScene(null)}
               onKeyDown={(e) => {
+                if (e.currentTarget !== e.target) return;
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
                   toggleSceneSelection(scene.id, e.ctrlKey || e.metaKey, e.shiftKey);
@@ -971,56 +985,49 @@ const LeftSidebar = () => {
               aria-selected={currentSceneId === scene.id}
               aria-label={`Scene ${index + 1}: ${scene.name}`}
               style={{
+                pointerEvents: draggingId && draggingId !== scene.id ? 'none' : undefined,
                 transform: getDragTransform(index, draggingIds.includes(scene.id)),
                 ...(draggingId ? { transition: 'transform 220ms cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 150ms ease, box-shadow 150ms ease' } : {}),
               }}
-              className={cn('group relative rounded-xl overflow-hidden cursor-pointer transition-all border-2', currentSceneId === scene.id ? 'border-primary bg-primary/5' : 'border-transparent bg-slate-800/40 hover:bg-slate-800', selectedSceneIds.includes(scene.id) && 'ring-2 ring-primary/60', draggingIds.includes(scene.id) && 'opacity-40 shadow-2xl shadow-black/60')}
+              className={cn('group relative rounded-xl overflow-hidden cursor-grab active:cursor-grabbing select-none transition-colors border-2', currentSceneId === scene.id ? 'border-primary bg-[var(--pd-active)]' : 'border-border-dark bg-slate-800 hover:border-primary/60', selectedSceneIds.includes(scene.id) && 'ring-2 ring-primary/60', draggingIds.includes(scene.id) && 'opacity-40 shadow-2xl shadow-black/60')}
             >
-              <div className="aspect-[16/9] bg-black overflow-hidden relative">
+              <div className="aspect-[2/1] bg-black overflow-hidden relative">
                 <img
                   src={resolveAssetSrc(project, scene.thumbnail || scene.image)}
                   alt={scene.name}
-                  className="w-full h-full object-cover object-center opacity-85 group-hover:opacity-100 transition-opacity"
-                  style={{ transform: 'scale(1.32)' }}
+                  draggable={false}
+                  className="pointer-events-none select-none w-full h-full object-cover object-center opacity-95 group-hover:opacity-100 transition-opacity"
                 />
                 {index === 0 && (
-                  <div className="absolute top-2 left-2 bg-primary text-black text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shadow-md">
+                  <div className="pd-action absolute top-2 left-2 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shadow-md">
                     Start
                   </div>
                 )}
                 {draggingId === scene.id && draggingIds.length > 1 && (
                   <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                    <div className="bg-primary text-black text-xs font-bold px-2.5 py-1 rounded-full shadow-lg">
+                    <div className="pd-action text-xs font-bold px-2.5 py-1 rounded-full shadow-lg">
                       {draggingIds.length} scenes
                     </div>
                   </div>
                 )}
               </div>
-              <div className="p-3 flex items-center justify-between gap-2">
-                <div className="truncate pr-1">
-                  <div className="flex items-center gap-1"><GripVertical className="w-3.5 h-3.5 text-slate-500" /><div className="text-sm font-semibold truncate">{scene.name}</div></div>
-                </div>
-                <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
-                  <button
-                    onClick={(ev) => { ev.stopPropagation(); capturePositions(); moveScene(scene.id, 'up'); }}
-                    className="p-1 text-slate-400 hover:text-white"
-                    title="Move Up"
-                    aria-label={`Move scene ${scene.name} up`}
-                  >
-                    <ArrowUp className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={(ev) => { ev.stopPropagation(); capturePositions(); moveScene(scene.id, 'down'); }}
-                    className="p-1 text-slate-400 hover:text-white"
-                    title="Move Down"
-                    aria-label={`Move scene ${scene.name} down`}
-                  >
-                    <ArrowDown className="w-3.5 h-3.5" />
-                  </button>
-                  <button onClick={(ev) => { ev.stopPropagation(); duplicateScene(scene.id); }} className="p-1 text-slate-400 hover:text-white" title="Duplicate Scene" aria-label={`Duplicate scene ${scene.name}`}><Copy className="w-3.5 h-3.5" /></button>
-                  <button onClick={(ev) => { ev.stopPropagation(); confirmDeleteSceneFromDisk(scene.id); }} className="p-1 text-slate-400 hover:text-orange-400" title="Delete scene and remove file from disk" aria-label={`Delete scene ${scene.name} from disk`}><HardDrive className="w-3.5 h-3.5" /></button>
-                  <button onClick={(ev) => { ev.stopPropagation(); confirmDeleteScene(scene.id); }} className="p-1 text-slate-400 hover:text-red-400" title="Delete Scene from project" aria-label={`Delete scene ${scene.name}`}><Trash2 className="w-3.5 h-3.5" /></button>
-                </div>
+              <div className="flex items-center px-2 py-1.5 gap-1.5">
+                <GripVertical size={16} className="shrink-0 text-slate-400" aria-hidden />
+                <span className="text-sm font-semibold truncate flex-1" title={scene.name}>{scene.name}</span>
+                <button type="button" title="Replace image" aria-label={`Replace image for ${scene.name}`}
+                  onClick={ev => { ev.stopPropagation(); void replaceSceneImage(scene.id); }}
+                  className="p-1.5 rounded-md text-slate-400 hover:text-primary hover:bg-primary/10">
+                  <ImagePlus size={16} />
+                </button>
+                <button type="button" title="Scene options" aria-label={`Options for ${scene.name}`}
+                  className="p-1.5 rounded-md text-slate-400 hover:text-primary hover:bg-primary/10"
+                  onClick={ev => {
+                    ev.stopPropagation();
+                    const rect = ev.currentTarget.getBoundingClientRect();
+                    openContextMenuForScene(scene.id, rect.left, rect.bottom + 4);
+                  }}>
+                  <Ellipsis size={17} />
+                </button>
               </div>
               {renamingSceneId === scene.id && (
                 <div className="px-3 pb-3">
@@ -1046,7 +1053,7 @@ const LeftSidebar = () => {
       {contextMenu && (
         <div
           ref={contextMenuRef}
-          className="fixed z-[180] w-56 max-h-[calc(100vh-16px)] overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 py-1 shadow-2xl"
+          className="fixed z-[180] w-60 max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl border border-border-dark bg-slate-900 p-1.5 shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           <button onClick={() => { setCurrentScene(contextMenu.sceneId); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800 rounded">Open scene</button>
@@ -1108,7 +1115,9 @@ const LeftSidebar = () => {
           >
             Move down
           </button>
-          <button onClick={() => { confirmDeleteScene(contextMenu.sceneId); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-sm text-red-300 hover:bg-red-900/30 rounded">Delete</button>
+          <button onClick={() => { confirmDeleteScene(contextMenu.sceneId); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-sm text-red-300 hover:bg-red-500/10 rounded">Remove from tour</button>
+          <button onClick={() => { confirmDeleteSceneFromDisk(contextMenu.sceneId); setContextMenu(null); }}
+            className="w-full text-left px-3 py-1.5 text-sm text-red-300 hover:bg-red-500/10 rounded">Delete from disk…</button>
         </div>
       )}
 
@@ -1129,20 +1138,9 @@ const LeftSidebar = () => {
         </div>
       )}
 
-      <div className="p-4 bg-slate-900/50 border-t border-border-dark flex items-center justify-between text-[11px] text-slate-500 font-medium">
-        <span>{project?.scenes.length || 0} TOTAL SCENES</span>
-        <div className="flex items-center gap-2">
-          {filteredScenes.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setSelectedSceneIds(filteredScenes.map((s) => s.id))}
-              className="text-[10px] font-semibold text-slate-500 hover:text-white px-2 py-0.5 rounded border border-slate-700 hover:border-slate-500 transition-colors"
-            >
-              Select All
-            </button>
-          )}
-          <span className="text-primary/60">PANORADESK 360 · Build {BUILD_NUMBER}</span>
-        </div>
+      <div className="px-4 py-3 border-t border-border-dark text-xs text-slate-400 flex items-center gap-2" title={`PanoraDesk 360 · Build ${BUILD_NUMBER}`}>
+        <GripVertical size={14} />
+        <span>Drag to reorder or link scenes</span>
       </div>
     </aside>
   );

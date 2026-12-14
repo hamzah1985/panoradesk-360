@@ -372,7 +372,7 @@ const RightPropertiesPanel = () => {
 
   if (!scene || !project) {
     return (
-      <aside className="w-80 bg-white border-l border-slate-200 p-6 flex flex-col items-center justify-center text-center gap-4">
+      <aside className="pd-panel w-80 h-full bg-white border-l border-slate-200 p-6 flex flex-col items-center justify-center text-center gap-4">
         <div className="p-4 bg-slate-50 rounded-full">
           <Settings className="w-8 h-8 text-slate-300" />
         </div>
@@ -392,9 +392,9 @@ const RightPropertiesPanel = () => {
 
   return (
     <>
-    <aside className="w-80 bg-white border-l border-slate-200 overflow-y-auto custom-scrollbar shadow-xl z-20">
-      <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-        <h2 className="font-bold text-slate-800 flex items-center gap-2">
+    <aside className="pd-panel w-80 h-full bg-white border-l border-slate-200 overflow-y-auto custom-scrollbar shadow-xl z-20">
+      <div className="px-5 h-14 border-b border-slate-100 flex items-center justify-between">
+        <h2 className="font-semibold text-[15px] text-slate-800 flex items-center gap-2">
           <Settings className="w-4 h-4 text-primary" />
           Properties
         </h2>
@@ -409,10 +409,10 @@ const RightPropertiesPanel = () => {
         )}
       </div>
       <div className="px-5 pt-4">
-        <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1">
+        <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
           <button type="button" onClick={() => setActiveTab('scene')} className={`text-xs py-2 rounded-lg font-semibold ${activeTab === 'scene' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Scene</button>
-          <button type="button" onClick={() => setActiveTab('hotspot')} className={`text-xs py-2 rounded-lg font-semibold ${activeTab === 'hotspot' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Hotspot {scene.hotspots.length}</button>
-          <button type="button" onClick={() => setActiveTab('marker')} className={`text-xs py-2 rounded-lg font-semibold ${activeTab === 'marker' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Marker {scene.markers.length}</button>
+          <button type="button" onClick={() => setActiveTab('hotspot')} className={`text-xs py-2 rounded-lg font-semibold ${activeTab === 'hotspot' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Hotspots {scene.hotspots.length}</button>
+          <button type="button" onClick={() => setActiveTab('marker')} className={`text-xs py-2 rounded-lg font-semibold ${activeTab === 'marker' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Markers {scene.markers.length}</button>
         </div>
       </div>
 
@@ -420,18 +420,7 @@ const RightPropertiesPanel = () => {
         {activeTab === 'scene' && (
         <section className="transition-all">
           <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Scene Stats</div>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-lg bg-white border border-slate-200 px-2 py-2">
-                <div className="text-slate-400">Hotspots</div>
-                <div className="font-semibold text-slate-800">{scene.hotspots.length}</div>
-              </div>
-              <div className="rounded-lg bg-white border border-slate-200 px-2 py-2">
-                <div className="text-slate-400">Markers</div>
-                <div className="font-semibold text-slate-800">{scene.markers.length}</div>
-              </div>
-            </div>
-            <div className="mt-2 grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -460,12 +449,6 @@ const RightPropertiesPanel = () => {
               >
                 {scene.markers.length ? 'Select Marker' : 'Add Marker'}
               </button>
-            </div>
-          </div>
-          <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Default Hotspot Style</div>
-            <div className="text-[11px] text-slate-600">
-              Fixed lightweight style (no icon or size variants).
             </div>
           </div>
           {targetViewCapture && captureHotspot && (
@@ -913,7 +896,6 @@ const RightPropertiesPanel = () => {
           </section>
         )}
       </div>
-      <div className="sticky bottom-0 h-10 pointer-events-none" style={{ background: 'linear-gradient(to top, rgba(255,255,255,0.96) 0%, transparent 100%)' }} />
     </aside>
       {hotspot && (
         <>
@@ -934,8 +916,8 @@ const RightPropertiesPanel = () => {
               >
                 <div
                   onMouseDown={(e) => e.stopPropagation()}
-                  className="w-full max-w-lg rounded-2xl overflow-hidden shadow-2xl flex flex-col"
-                  style={{ background: 'linear-gradient(160deg,#0f172a 0%,#1e293b 100%)', border: '1px solid rgba(255,255,255,0.08)', maxHeight: '85vh' }}
+                  className="pd-chrome w-full max-w-lg rounded-2xl overflow-hidden shadow-2xl flex flex-col"
+                  style={{ background: 'var(--pd-panel)', border: '1px solid rgba(255,255,255,0.08)', maxHeight: '85vh' }}
                 >
                   <div className="flex items-center justify-between px-5 py-4 shrink-0" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
                     <div>
@@ -974,7 +956,7 @@ const RightPropertiesPanel = () => {
                                 <WallRingHotspotPreview iconId={item.id} color={activeColor} size={62} />
                                 <span
                                   className="text-[10px] text-center leading-tight line-clamp-2"
-                                  style={{ color: isActive ? '#C8A96A' : '#94a3b8' }}
+                                  style={{ color: isActive ? 'var(--pd-accent)' : 'var(--pd-secondary)' }}
                                 >
                                   {item.label}
                                 </span>
@@ -1002,7 +984,7 @@ const RightPropertiesPanel = () => {
                           closeAndReset();
                         }}
                         className="px-4 py-2 rounded-xl text-sm font-semibold transition-colors"
-                        style={{ background: 'rgba(255,255,255,0.1)', color: '#e2e8f0' }}
+                        style={{ background: 'var(--pd-raised)', color: 'var(--pd-ink)' }}
                         onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.18)'; }}
                         onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.1)'; }}
                       >

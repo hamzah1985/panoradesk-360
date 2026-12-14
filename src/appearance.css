@@ -1,0 +1,127 @@
+/* Editor surfaces only. Keep viewer overlays and the exported player independent. */
+:root {
+  --pd-canvas: #f2f4f7;
+  --pd-panel: #fff;
+  --pd-raised: #f2f4f8;
+  --pd-line: #dce2ea;
+  --pd-ink: #172134;
+  --pd-secondary: #56657b;
+  --pd-accent: #906215;
+  --pd-action: #e6bd73;
+  --pd-active: #fff6e4;
+  --pd-success: #087552;
+  --color-workspace: var(--pd-canvas);
+  color-scheme: light;
+}
+:root[data-appearance="dark"] {
+  color-scheme: dark;
+  --pd-canvas: #0e1420;
+  --pd-panel: #161f2e;
+  --pd-raised: #202c3d;
+  --pd-line: #303e52;
+  --pd-ink: #f0f4f9;
+  --pd-secondary: #a8b7cb;
+  --pd-accent: #edc57d;
+  --pd-active: #372f23;
+  --pd-success: #64dbae;
+}
+.pd-chrome {
+  --color-sidebar: var(--pd-panel);
+  --color-border-dark: var(--pd-line);
+  --color-primary: var(--pd-accent);
+  --color-slate-900: var(--pd-panel);
+  --color-slate-800: var(--pd-raised);
+  --color-slate-700: var(--pd-line);
+  --color-slate-600: var(--pd-secondary);
+  --color-slate-500: var(--pd-secondary);
+  --color-slate-400: var(--pd-secondary);
+  --color-slate-300: var(--pd-ink);
+  --color-slate-200: var(--pd-ink);
+  --color-slate-100: var(--pd-ink);
+  --color-white: var(--pd-ink);
+  --color-emerald-400: var(--pd-success);
+  color: var(--pd-ink);
+}
+[data-appearance="light"] .pd-chrome {
+  --color-red-300: #b12737;
+  --color-red-400: #b12737;
+  --color-orange-400: #aa5108;
+  --color-amber-200: #815415;
+}
+.pd-panel, .fixed.inset-0 > .bg-white {
+  color: var(--pd-ink);
+  --color-primary: var(--pd-accent);
+  --color-slate-400: var(--pd-secondary);
+}
+[data-appearance="dark"] :is(.pd-panel, .fixed.inset-0 > .bg-white) {
+  --color-slate-50: #101825;
+  --color-slate-100: #273446;
+  --color-slate-200: var(--pd-line);
+  --color-slate-300: #50617a;
+  --color-slate-500: var(--pd-secondary);
+  --color-slate-600: #bbc8db;
+  --color-slate-700: #d6dfeb;
+  --color-slate-800: #e8eff8;
+  --color-slate-900: var(--pd-ink);
+  --color-red-50: #351f2a;
+  --color-red-100: #472031;
+  --color-red-200: #74324b;
+  --color-red-300: #f0808e;
+  --color-red-500: #f6808e;
+  --color-red-700: #ffacb3;
+  --color-amber-50: #32281a;
+  --color-amber-100: #49361f;
+  --color-amber-700: #ffcd81;
+  --color-amber-800: #ffe1ac;
+  --color-emerald-700: var(--pd-success);
+  background-color: var(--pd-panel);
+}
+[data-appearance="dark"] :is(.pd-panel, .fixed.inset-0 > .bg-white) :is(.bg-white, .hover\:bg-white:hover) {
+  background-color: var(--pd-raised);
+}
+:is(.pd-panel, .fixed.inset-0 > .bg-white) :is(.bg-slate-900.text-white, .bg-primary.text-white),
+.pd-chrome .pd-action {
+  background-color: var(--pd-action);
+  color: #221b11;
+}
+.pd-chrome button, .pd-panel button, .fixed.inset-0 button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+.pd-chrome .custom-scrollbar-dark::-webkit-scrollbar-thumb, .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--pd-secondary) 40%, transparent);
+}
+.pd-modes {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 11px;
+  border: 1px solid var(--pd-line);
+  background: var(--pd-raised);
+  padding: 3px;
+  gap: 2px;
+}
+.pd-modes button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 550;
+  border-radius: 8px;
+  color: var(--pd-secondary);
+}
+.pd-modes button:hover { color: var(--pd-ink); }
+.pd-modes button[aria-pressed="true"] {
+  color: var(--pd-ink);
+  background: var(--pd-panel);
+  box-shadow: 0 1px 4px #0002;
+}
+.pd-panel :is(input, textarea, select) { accent-color: var(--pd-accent); }
+.pd-panel label.text-\[10px\] { font-size: 11px; letter-spacing: .045em; }
+.pd-project {
+  background: var(--pd-panel);
+  border: 1px solid var(--pd-line);
+  box-shadow: 0 2px 6px #09162708;
+}
+.pd-project:is(:hover, :focus-within, [data-active="true"]) {
+  border-color: var(--pd-accent);
+  box-shadow: 0 6px 18px #09162718;
+}

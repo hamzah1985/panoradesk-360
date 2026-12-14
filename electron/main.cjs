@@ -3614,6 +3614,7 @@ app.whenReady().then(async () => {
     }),
   ));
 
+  await require('./mcp-bridge.cjs').registerMcp(() => mainWindow);
   await createWindow();
 
   app.on('activate', async () => {

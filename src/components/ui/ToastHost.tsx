@@ -48,7 +48,7 @@ const ToastHost = () => {
           key={t.id}
           onMouseEnter={() => clearToastTimer(t.id)}
           onMouseLeave={() => startToastTimer(t.id, 2200)}
-          className="min-w-[280px] max-w-[420px] rounded-xl border border-slate-200 bg-white shadow-lg px-3 py-2 flex items-start gap-2"
+          className="pd-panel min-w-[280px] max-w-[420px] rounded-xl border border-slate-200 bg-white shadow-lg px-3 py-2 flex items-start gap-2"
         >
           {t.type === 'success' && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
           {t.type === 'error' && <AlertCircle className="w-4 h-4 text-red-600" />}

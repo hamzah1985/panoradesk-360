@@ -1,4 +1,5 @@
 import React from 'react';
+import { Appearance, MenuButton } from '../ui/Appearance';
 import { Plus, FolderOpen, Clock, X, Trash2, ChevronRight, Search, Pencil, Check } from 'lucide-react';
 import { useProjectStore, listProjects, openProjectFromDialog, deleteProject, openPathInFileManager, renameProjectInList } from '../../store/projectStore';
 import { useUiStore } from '../../store/uiStore';
@@ -66,24 +67,6 @@ function projectOpenFailureMessage(error: unknown) {
     ? message.slice(safeFailureIndex)
     : 'Failed to open project file';
 }
-
-const SphereBg = () => (
-  <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden select-none" style={{ opacity: 0.12 }}>
-    <svg width="820" height="820" viewBox="0 0 820 820" fill="none">
-      {[0.08, 0.22, 0.38, 0.5, 0.62, 0.78, 0.92].map((t, i) => {
-        const cy = 410 + (t - 0.5) * 820;
-        const factor = Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.5) * 2, 2)));
-        const rx = factor * 410;
-        const ry = rx * 0.28;
-        return <ellipse key={i} cx="410" cy={cy} rx={rx} ry={ry} stroke="white" strokeWidth="1" />;
-      })}
-      {[0, 36, 72, 108, 144].map((angle, i) => (
-        <ellipse key={i} cx="410" cy="410" rx={410 * Math.abs(Math.cos(angle * Math.PI / 180)) || 2} ry="410" stroke="white" strokeWidth="1" transform={`rotate(${angle} 410 410)`} />
-      ))}
-      <circle cx="410" cy="410" r="409" stroke="white" strokeWidth="1.5" />
-    </svg>
-  </div>
-);
 
 const Dashboard = () => {
   const { createNewProject, setProject } = useProjectStore();
@@ -300,28 +283,16 @@ const Dashboard = () => {
 
   return (
     <div
-      className="h-full w-full flex flex-col relative overflow-hidden text-white"
-      style={{ background: 'radial-gradient(ellipse at 55% 35%, #0d1b2e 0%, #060c18 65%, #02060f 100%)' }}
+      className="pd-chrome h-full w-full flex flex-col relative overflow-hidden bg-[var(--pd-canvas)]"
       onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setIsDragOver(false); }}
       onDrop={handleDrop}
     >
-      {/* Dot grid */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          backgroundImage: 'radial-gradient(rgba(255,255,255,0.12) 1px, transparent 1px)',
-          backgroundSize: '36px 36px',
-          opacity: 0.18,
-        }}
-      />
-      <SphereBg />
-
       {/* Drag-over overlay */}
       {isDragOver && (
         <div className="absolute inset-0 z-50 pointer-events-none flex items-center justify-center" style={{ background: 'rgba(200,169,106,0.08)', border: '2px dashed rgba(200,169,106,0.5)' }}>
           <div className="text-center">
-            <div className="text-2xl font-bold mb-2" style={{ color: '#C8A96A' }}>Drop project file</div>
+            <div className="text-2xl font-bold mb-2 text-primary">Drop project file</div>
             <div className="text-sm text-slate-400">Release to open .json project</div>
           </div>
         </div>
@@ -334,64 +305,45 @@ const Dashboard = () => {
       <div className="flex-1 flex flex-col relative z-10 overflow-hidden">
 
         {/* Header */}
-        <div className="flex-shrink-0 px-10 pt-7 pb-5">
+        <div className="flex-shrink-0 px-9 py-5 bg-slate-900 border-b border-border-dark">
           <div className="flex items-center justify-between">
             {/* Branding */}
             <div className="flex items-center gap-3.5">
-              <div className="relative flex-shrink-0">
-                <div className="absolute inset-0 rounded-xl blur-xl" style={{ background: 'rgba(200,169,106,0.4)', transform: 'scale(1.5)' }} />
-                <div className="relative rounded-xl overflow-hidden shadow-xl" style={{ border: '1px solid rgba(200,169,106,0.25)' }}>
-                  <img src={appLogo} alt="PanoraDesk 360" className="w-10 h-10 object-cover" />
-                </div>
-              </div>
+              <MenuButton />
+              <img src={appLogo} alt="" className="w-10 h-10 rounded-xl object-cover" />
               <div>
                 <h1 className="text-xl font-bold tracking-tight leading-none">
-                  PanoraDesk <span style={{ color: '#C8A96A' }}>360</span>
+                  PanoraDesk <span className="text-primary">360</span>
                 </h1>
-                <p className="text-slate-500 text-[11px] mt-0.5 tracking-wide">Professional 360° virtual tour editor</p>
+                <p className="text-slate-500 text-[11px] mt-0.5 tracking-wide">Virtual tour editor</p>
               </div>
             </div>
 
             {/* Action buttons */}
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleNewProject}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200"
-                style={{ background: 'rgba(200,169,106,0.12)', border: '1px solid rgba(200,169,106,0.3)', color: '#C8A96A' }}
-                onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'rgba(200,169,106,0.22)'; }}
-                onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'rgba(200,169,106,0.12)'; }}
-              >
-                <Plus className="w-4 h-4" />
-                New Project
-                <span className="ml-1 text-[10px] font-normal opacity-60">Ctrl+N</span>
+            <div className="flex items-center gap-3">
+              <Appearance />
+              <span className="h-6 border-l border-border-dark mx-1" />
+              <button onClick={handleOpenProject} title="Open Project (Ctrl+O)"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-border-dark hover:bg-slate-800">
+                <FolderOpen size={16} />Open Project
               </button>
-              <button
-                onClick={() => void handleOpenProject()}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm text-slate-300 transition-all duration-200"
-                style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}
-                onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.11)'; }}
-                onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.06)'; }}
-              >
-                <FolderOpen className="w-4 h-4" />
-                Open Project
-                <span className="ml-1 text-[10px] font-normal opacity-60">Ctrl+O</span>
+              <button onClick={handleNewProject} title="New Project (Ctrl+N)"
+                className="pd-action flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold hover:brightness-105">
+                <Plus size={16} />New Project
               </button>
             </div>
           </div>
         </div>
 
-        {/* Divider */}
-        <div className="mx-10 h-px flex-shrink-0" style={{ background: 'rgba(255,255,255,0.06)' }} />
-
         {/* Recent projects section */}
-        <div className="flex-1 min-h-0 flex flex-col px-10 pt-5 pb-4">
+        <div className="flex-1 min-h-0 flex flex-col px-9 pt-7 pb-4">
           {/* Section header */}
           <div className="flex items-center justify-between mb-4 flex-shrink-0">
             <div className="flex items-center gap-2 text-slate-400">
-              <Clock className="w-3.5 h-3.5" />
-              <span className="text-[11px] font-bold uppercase tracking-widest">Recent Projects</span>
+              <Clock className="w-4 h-4" />
+              <span className="text-lg font-semibold tracking-tight text-slate-100">Recent projects</span>
               {recentProjects.length > 0 && (
-                <span className="text-[10px] text-slate-600">{filteredRecent.length} of {recentProjects.length}</span>
+                <span className="text-xs text-slate-500">{recentQuery ? `${filteredRecent.length} of ${recentProjects.length}` : recentProjects.length}</span>
               )}
             </div>
             <div className="flex items-center gap-3">
@@ -402,16 +354,14 @@ const Dashboard = () => {
                   value={recentQuery}
                   onChange={(e) => setRecentQuery(e.target.value)}
                   placeholder="Search projects..."
-                  className="w-48 pl-8 pr-3 py-1.5 rounded-lg text-[11px] text-slate-300 placeholder:text-slate-600 outline-none"
-                  style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
+                  className="w-60 pl-8 pr-3 py-2 rounded-lg text-[13px] text-slate-300 placeholder:text-slate-500 bg-slate-900 border border-border-dark"
                 />
               </div>
               {filteredRecent.length > 0 && (
                 <button
                   type="button"
                   onClick={() => { const p = filteredRecent[0]; if (p) openRecentProject(p); }}
-                  className="flex items-center gap-1 text-[10px] font-semibold transition-colors"
-                  style={{ color: '#C8A96A' }}
+                  className="flex items-center gap-1 text-xs font-semibold text-primary transition-colors"
                 >
                   Open Latest <ChevronRight className="w-3 h-3" />
                 </button>
@@ -422,7 +372,7 @@ const Dashboard = () => {
           {/* Project grid */}
           <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar-dark">
             {isRecentLoading && (
-              <div className="grid grid-cols-4 gap-4">
+              <div className="grid grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5">
                 {[...Array(8)].map((_, i) => (
                   <div key={i} className="rounded-xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.04)' }}>
                     <div className="aspect-video bg-slate-800 animate-pulse" />
@@ -446,11 +396,11 @@ const Dashboard = () => {
                   <FolderOpen className="w-7 h-7 text-slate-700" />
                 </div>
                 <div className="text-slate-500 text-sm font-medium mb-1">No projects yet</div>
-                <div className="text-slate-700 text-[11px]">Create a new project to get started</div>
+                <div className="text-slate-500 text-xs">Create a new project to get started</div>
                 <button
                   onClick={handleNewProject}
                   className="mt-5 flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold"
-                  style={{ background: 'rgba(200,169,106,0.12)', border: '1px solid rgba(200,169,106,0.25)', color: '#C8A96A' }}
+                  style={{ background: 'var(--pd-action)', color: '#221b11' }}
                 >
                   <Plus className="w-4 h-4" /> Create First Project
                 </button>
@@ -460,7 +410,7 @@ const Dashboard = () => {
               <div className="py-16 text-center text-xs text-slate-600">No projects match your search</div>
             )}
             {!isRecentLoading && !recentLoadError && filteredRecent.length > 0 && (
-              <div className="grid grid-cols-4 gap-4 pb-2">
+              <div className="grid grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5 pb-2">
                 {filteredRecent.map((proj) => {
                   const isActive = activeRecentId === proj.id;
                   const sceneCount = proj.scenes?.length ?? null;
@@ -469,12 +419,8 @@ const Dashboard = () => {
                     <div
                       key={proj.id}
                       onMouseEnter={() => setActiveRecentId(proj.id)}
-                      className="group relative rounded-xl overflow-hidden flex flex-col transition-all duration-200 cursor-pointer"
-                      style={{
-                        background: 'rgba(255,255,255,0.04)',
-                        border: isActive ? '1px solid rgba(200,169,106,0.35)' : '1px solid rgba(255,255,255,0.07)',
-                        boxShadow: isActive ? '0 0 24px rgba(200,169,106,0.08)' : 'none',
-                      }}
+                      data-active={isActive}
+                      className="pd-project group relative rounded-2xl overflow-hidden flex flex-col transition-all duration-200"
                     >
                       {/* Thumbnail */}
                       <div className="aspect-video bg-slate-900 overflow-hidden flex-shrink-0 relative">
@@ -490,27 +436,19 @@ const Dashboard = () => {
                             <svg className="w-8 h-8 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor"><circle cx="12" cy="12" r="10" strokeWidth="1" /><path d="M12 2a10 10 0 0 1 0 20" strokeWidth="1" /><path d="M2 12h20" strokeWidth="1" /></svg>
                           </div>
                         )}
-                        {/* Hover overlay with open button */}
-                        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity" style={{ background: 'rgba(0,0,0,0.45)' }}>
-                          <button
-                            type="button"
-                            onClick={() => openRecentProject(proj)}
-                            className="px-3 py-1.5 rounded-lg text-xs font-bold text-white"
-                            style={{ background: 'rgba(200,169,106,0.9)' }}
-                          >
-                            Open
-                          </button>
-                        </div>
+                        <button type="button" aria-label={`Open ${proj.name}`}
+                          onClick={() => openRecentProject(proj)}
+                          className="absolute inset-0 bg-transparent hover:bg-black/10 transition-colors focus-visible:outline-offset-[-3px]" />
                         {/* Scene count badge */}
                         {sceneCount !== null && (
-                          <div className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded text-[9px] font-semibold" style={{ background: 'rgba(0,0,0,0.7)', color: '#94a3b8' }}>
+                          <div className="absolute pointer-events-none bottom-2.5 right-2.5 px-2 py-1 rounded-md bg-black/65 text-[#fff] text-[11px] font-medium">
                             {sceneCount} scene{sceneCount !== 1 ? 's' : ''}
                           </div>
                         )}
                       </div>
 
                       {/* Info */}
-                      <div className="px-3 py-2.5 flex items-start justify-between gap-1 flex-1">
+                      <div className="px-4 py-3 flex items-center justify-between gap-1 flex-1">
                         <div className="min-w-0 flex-1">
                           {renamingId === proj.id ? (
                             <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
@@ -535,15 +473,15 @@ const Dashboard = () => {
                               onDoubleClick={(e) => { e.preventDefault(); startRename(proj); }}
                               className="text-left w-full"
                             >
-                              <div className="font-semibold text-[12px] truncate leading-tight" style={{ color: isActive ? '#e2d4b8' : '#cbd5e1' }}>
+                              <div className="font-semibold text-sm truncate leading-tight">
                                 {proj.name}
                               </div>
-                              <div className="text-[10px] text-slate-600 mt-0.5">{relativeTime(proj.modifiedDate)}</div>
+                              <div className="text-xs text-slate-500 mt-1">{relativeTime(proj.modifiedDate)}</div>
                             </button>
                           )}
                         </div>
                         {/* Action icons */}
-                        <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
+                        <div className="flex items-center gap-0.5 opacity-70 group-hover:opacity-100 transition-opacity flex-shrink-0">
                           <button
                             type="button"
                             title="Rename"
@@ -582,11 +520,9 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Footer */}
-      <div className="relative z-10 py-3 text-center border-t flex-shrink-0" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
-        <span className="text-[10px] font-semibold tracking-widest uppercase" style={{ color: 'rgba(255,255,255,0.18)' }}>
-          Build {BUILD_NUMBER} · Professional Virtual Tour Editor
-        </span>
+      <div className="px-9 py-3 text-xs text-slate-500 border-t border-border-dark flex justify-between">
+        <span>Drop a project.json file here to open a tour</span>
+        <span>PanoraDesk 360 · Build {BUILD_NUMBER}</span>
       </div>
 
       {/* New Project Modal */}
@@ -599,20 +535,20 @@ const Dashboard = () => {
           <div
             onMouseDown={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-2xl overflow-hidden shadow-2xl"
-            style={{ background: 'linear-gradient(160deg,#0f172a 0%,#1a2540 100%)', border: '1px solid rgba(255,255,255,0.1)' }}
+            style={{ background: 'var(--pd-panel)', border: '1px solid var(--pd-line)' }}
           >
             {/* Modal header */}
-            <div className="flex items-center justify-between px-6 py-5" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+            <div className="flex items-center justify-between px-6 py-5" style={{ borderBottom: '1px solid var(--pd-line)' }}>
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-xl" style={{ background: 'rgba(200,169,106,0.12)', border: '1px solid rgba(200,169,106,0.2)' }}>
-                  <Plus className="w-4 h-4" style={{ color: '#C8A96A' }} />
+                  <Plus className="w-4 h-4 text-primary" />
                 </div>
                 <h3 className="font-bold text-white text-base">Create New Project</h3>
               </div>
               <button
                 onClick={() => setIsNewModalOpen(false)}
                 className="w-8 h-8 flex items-center justify-center rounded-full text-slate-500 hover:text-white transition-colors"
-                style={{ background: 'rgba(255,255,255,0.06)' }}
+                style={{ background: 'var(--pd-raised)' }}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -629,11 +565,11 @@ const Dashboard = () => {
                   onKeyDown={(e) => { if (e.key === 'Enter') confirmCreateProject(); }}
                   className="w-full px-4 py-2.5 rounded-xl text-sm text-white outline-none transition-all"
                   style={{
-                    background: 'rgba(255,255,255,0.06)',
-                    border: '1px solid rgba(255,255,255,0.12)',
+                    background: 'var(--pd-raised)',
+                    border: '1px solid var(--pd-line)',
                   }}
                   onFocus={(e) => { (e.target as HTMLInputElement).style.borderColor = 'rgba(200,169,106,0.5)'; }}
-                  onBlur={(e) => { (e.target as HTMLInputElement).style.borderColor = 'rgba(255,255,255,0.12)'; }}
+                  onBlur={(e) => { (e.target as HTMLInputElement).style.borderColor = 'var(--pd-line)'; }}
                 />
               </div>
               <div>
@@ -644,15 +580,15 @@ const Dashboard = () => {
                     onChange={(e) => setProjectFolder(e.target.value)}
                     placeholder="Choose where to save this project"
                     className="flex-1 px-4 py-2.5 rounded-xl text-sm text-slate-300 placeholder:text-slate-600 outline-none"
-                    style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)' }}
+                    style={{ background: 'var(--pd-raised)', border: '1px solid var(--pd-line)' }}
                     onFocus={(e) => { (e.target as HTMLInputElement).style.borderColor = 'rgba(200,169,106,0.5)'; }}
-                    onBlur={(e) => { (e.target as HTMLInputElement).style.borderColor = 'rgba(255,255,255,0.12)'; }}
+                    onBlur={(e) => { (e.target as HTMLInputElement).style.borderColor = 'var(--pd-line)'; }}
                   />
                   <button
                     type="button"
                     onClick={() => { void browseProjectFolder(); }}
                     className="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white transition-colors"
-                    style={{ background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.1)' }}
+                    style={{ background: 'var(--pd-line)', border: '1px solid rgba(255,255,255,0.1)' }}
                   >
                     Browse
                   </button>
@@ -661,7 +597,7 @@ const Dashboard = () => {
             </div>
 
             {/* Modal footer */}
-            <div className="flex justify-end gap-2 px-6 py-4" style={{ borderTop: '1px solid rgba(255,255,255,0.07)' }}>
+            <div className="flex justify-end gap-2 px-6 py-4" style={{ borderTop: '1px solid var(--pd-line)' }}>
               <button
                 onClick={() => setIsNewModalOpen(false)}
                 className="px-4 py-2 rounded-xl text-sm text-slate-400 hover:text-white transition-colors"
@@ -673,7 +609,7 @@ const Dashboard = () => {
                 disabled={!projectName.trim()}
                 onClick={confirmCreateProject}
                 className="px-5 py-2 rounded-xl text-sm font-bold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                style={{ background: 'linear-gradient(135deg, #C8A96A, #a8883e)', boxShadow: '0 4px 16px rgba(200,169,106,0.3)' }}
+                style={{ background: 'var(--pd-action)', color: '#221b11' }}
               >
                 Create Project
               </button>

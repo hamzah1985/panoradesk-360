@@ -14,6 +14,8 @@ import { resolveAssetSrc } from '../../lib/media';
 import { useEscapeClose } from '../../hooks/useEscapeClose';
 import { useUiStore } from '../../store/uiStore';
 import { AppMode, type Project } from '../../types';
+import { Appearance } from '../ui/Appearance';
+import McpSettings from './McpSettings';
 
 interface ProjectSettingsModalProps {
   onClose: () => void;
@@ -237,7 +239,7 @@ const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({ onClose }) 
 
   return (
     <div onMouseDown={onClose} className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] animate-in fade-in duration-200">
-      <div onMouseDown={(e) => e.stopPropagation()} className="bg-white rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
+      <div onMouseDown={(e) => e.stopPropagation()} className="pd-panel bg-white rounded-2xl w-full max-w-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
         <div className="p-6 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-3 text-primary">
             <div className="p-2 bg-primary/10 rounded-xl">
@@ -251,6 +253,14 @@ const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({ onClose }) 
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+        <div className="mx-8 mt-6 flex items-center justify-between gap-5">
+          <div>
+            <h3 className="font-semibold text-sm text-slate-800">Appearance</h3>
+            <p className="text-xs text-slate-500 mt-0.5">Auto follows your Windows theme.</p>
+          </div>
+          <Appearance />
+        </div>
+        <McpSettings />
         <div className="p-8 grid grid-cols-2 gap-8 text-sm">
           <div className="space-y-6">
             <div>
@@ -544,7 +554,7 @@ const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({ onClose }) 
         </div>
         </div>
 
-        <div className="p-6 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+        <div className="px-8 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
           <div className="text-xs text-slate-500">Changes are saved automatically.</div>
           <button onClick={onClose} className="px-8 py-3 bg-primary text-white font-bold rounded-xl shadow-lg shadow-primary/20 hover:brightness-110 transition-all">
             Done

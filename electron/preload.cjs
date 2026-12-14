@@ -1,6 +1,19 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  mcpSettings: (action, options) => ipcRenderer.invoke('mcp:settings', action, options),
+  onMcpCommand: (handle) => {
+    const listener = async (_event, command) => {
+      try {
+        const result = await handle(command);
+        ipcRenderer.send('mcp:reply', { id: command.id, result });
+      } catch (err) {
+        ipcRenderer.send('mcp:reply', { id: command.id, error: err.message || 'Editor command failed.' });
+      }
+    };
+    ipcRenderer.on('mcp:command', listener);
+    return () => ipcRenderer.removeListener('mcp:command', listener);
+  },
   listProjects: () => ipcRenderer.invoke('projects:list'),
   deleteProject: (projectId, projectPath) => ipcRenderer.invoke('projects:delete', projectId, projectPath),
   saveProject: (project) => ipcRenderer.invoke('projects:save', project),

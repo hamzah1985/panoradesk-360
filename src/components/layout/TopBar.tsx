@@ -1,4 +1,6 @@
 import React from 'react';
+import { MenuButton } from '../ui/Appearance';
+import { getDesktopApi, type McpStatus } from '../../lib/desktop';
 import { Save, Play, Download, Settings, ChevronLeft, Maximize2, Minimize2, Undo2, Redo2, RefreshCw, Loader2 } from 'lucide-react';
 import { deleteProject, useProjectStore } from '../../store/projectStore';
 import { AppMode } from '../../types';
@@ -21,6 +23,13 @@ const TopBar = ({ onToggleSettings, onToggleFocus, isFocusMode }: { onToggleSett
   const mountedRef = React.useRef(true);
   const modeRequestRef = React.useRef(0);
   const sceneCount = project?.scenes?.length || 0;
+  const [mcp, setMcp] = React.useState<McpStatus | null>(null);
+  React.useEffect(() => {
+    const changed = (event: Event) => setMcp((event as CustomEvent<McpStatus>).detail);
+    window.addEventListener('mcp-status', changed);
+    getDesktopApi()?.mcpSettings?.('status').then(setMcp).catch(() => {});
+    return () => window.removeEventListener('mcp-status', changed);
+  }, []);
 
   React.useEffect(() => {
     mountedRef.current = true;
@@ -224,9 +233,10 @@ const TopBar = ({ onToggleSettings, onToggleFocus, isFocusMode }: { onToggleSett
 
   return (
     <>
-      <header className="h-11 bg-slate-900 border-b border-slate-800 flex items-center justify-between px-4 z-40">
-        {/* Left cluster: back · logo · name · scene position · save state · ⌘K hint */}
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="pd-chrome h-14 shrink-0 bg-slate-900 border-b border-border-dark flex items-center justify-between px-4 z-40">
+        {/* Left cluster: back · logo · name · scene position · save state · Ctrl K hint */}
+        <div className="flex items-center gap-2 min-w-0">
+          <MenuButton />
           <button
             onClick={() => { void handleBackToDashboard(); }}
             className="p-1.5 hover:bg-slate-800 rounded-lg transition-colors text-slate-400 hover:text-white flex-shrink-0"
@@ -245,7 +255,7 @@ const TopBar = ({ onToggleSettings, onToggleFocus, isFocusMode }: { onToggleSett
           </div>
 
           {sceneCount > 0 && currentSceneIndex >= 0 && (
-            <span className="text-[11px] font-medium text-slate-600 flex-shrink-0 tabular-nums">
+            <span className="text-xs font-medium text-slate-400 shrink-0 tabular-nums px-2 py-1 rounded-lg bg-slate-800">
               {currentSceneIndex + 1} / {sceneCount}
             </span>
           )}
@@ -275,12 +285,18 @@ const TopBar = ({ onToggleSettings, onToggleFocus, isFocusMode }: { onToggleSett
             title="Command palette (Ctrl+K)"
             className="hidden md:flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium text-slate-600 hover:text-slate-400 hover:bg-slate-800 transition-colors flex-shrink-0 border border-slate-800"
           >
-            <span>⌘K</span>
+            <span>Ctrl K</span>
           </button>
         </div>
 
         {/* Right cluster: Undo · Redo · | · Save · Preview · Export · | · Focus · Settings */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
+          {mcp?.enabled && (
+            <button onClick={onToggleSettings} title="Manage MCP access" className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-400/10 text-emerald-400">
+              <span className="size-1.5 rounded-full bg-emerald-400" />
+              MCP · {mcp.allowEdits ? 'Edit' : 'Read'}
+            </button>
+          )}
           <button
             onClick={undo}
             disabled={!canUndoValue}
@@ -324,7 +340,7 @@ const TopBar = ({ onToggleSettings, onToggleFocus, isFocusMode }: { onToggleSett
             disabled={sceneCount === 0}
             onClick={() => setIsExportOpen(true)}
             title={sceneCount === 0 ? 'Add at least one scene to export' : 'Export Website'}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold text-white bg-primary hover:brightness-110 rounded-lg shadow-sm transition-all disabled:opacity-40 disabled:hover:brightness-100"
+            className="pd-action flex items-center gap-1.5 px-4 py-2 text-sm font-semibold hover:brightness-105 rounded-lg shadow-sm transition-all disabled:opacity-40 disabled:hover:brightness-100"
           >
             <Download className="w-4 h-4" />
             <span>Export</span>
@@ -345,7 +361,7 @@ const TopBar = ({ onToggleSettings, onToggleFocus, isFocusMode }: { onToggleSett
             title="Project Settings"
             className="p-2 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors"
           >
-            <Settings className="w-4 h-4" />
+            <Settings className="w-[18px] h-[18px]" />
           </button>
         </div>
       </header>

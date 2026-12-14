@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { hasPendingProjectOperations, useProjectStore } from './store/projectStore';
 import { AppMode } from './types';
 import Dashboard from './components/dashboard/Dashboard';
@@ -14,6 +14,7 @@ import ToastHost from './components/ui/ToastHost';
 import ConfirmDialog from './components/ui/ConfirmDialog';
 import { useUiStore } from './store/uiStore';
 import { hasEscapeCloseLayer } from './hooks/useEscapeClose';
+import { handleMcpCommand } from './lib/mcpEditor';
 
 function autosaveFingerprint(project: any) {
   if (!project) return '';
@@ -28,7 +29,8 @@ export default function App() {
   const { currentMode, saveState, undo, redo } = useProjectStore();
   const { pushToast } = useUiStore();
   const desktopApi = typeof window !== 'undefined' ? window.electronAPI : undefined;
-  const [menuVisible, setMenuVisible] = useState(false);
+
+  useEffect(() => desktopApi?.onMcpCommand?.(handleMcpCommand), [desktopApi]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -206,37 +208,8 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [undo, redo]);
 
-  useEffect(() => {
-    let mounted = true;
-    if (!desktopApi?.getMenuBarVisible) return;
-    void desktopApi.getMenuBarVisible().then((visible) => {
-      if (mounted) setMenuVisible(!!visible);
-    }).catch(() => {});
-    return () => {
-      mounted = false;
-    };
-  }, [desktopApi]);
-
-  const toggleMenuBar = useCallback(async () => {
-    if (!desktopApi?.toggleMenuBarVisible) return;
-    try {
-      const visible = await desktopApi.toggleMenuBarVisible();
-      setMenuVisible(!!visible);
-    } catch {}
-  }, [desktopApi]);
-
   return (
     <div className="h-screen w-screen overflow-hidden font-sans">
-      {!!desktopApi?.toggleMenuBarVisible && (
-        <button
-          type="button"
-          onClick={() => { void toggleMenuBar(); }}
-          className="absolute left-1/2 top-0 z-[80] -translate-x-1/2 rounded-b-lg border border-t-0 border-white/15 bg-slate-950/55 px-3 py-1 text-[11px] font-medium tracking-wide text-white/85 backdrop-blur-md transition hover:bg-slate-900/75"
-          title={menuVisible ? 'Hide menu bar' : 'Show menu bar'}
-        >
-          {menuVisible ? 'Menu Tab: Hide' : 'Menu Tab: Show'}
-        </button>
-      )}
       <ToastHost />
       <ConfirmDialog />
       <AnimatePresence mode="wait">

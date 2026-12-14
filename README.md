@@ -4,11 +4,13 @@ A desktop editor for building interactive 360° virtual tours from panorama phot
 
 Windows desktop app built with Electron, React, and [Photo Sphere Viewer](https://photo-sphere-viewer.js.org/).
 
-> **Latest release:** [v1.2.2](../../releases/tag/v1.2.2). Windows x64 only. The installer is not code-signed yet, so Windows SmartScreen will warn on first run — choose *More info → Run anyway*.
+> **Latest release:** [v1.2.3](../../releases/tag/v1.2.3). Windows x64 only. The installer is not code-signed yet, so Windows SmartScreen will warn on first run — choose *More info → Run anyway*.
 
 ## Features
 
-- Import JPG, PNG, or WebP panoramas with **Bulk Import Scenes**. Builds from `main` also accept multiple files dropped anywhere on the **Scenes** panel.
+- Import JPG, PNG, or WebP panoramas with **Bulk Import Scenes** or drop multiple files anywhere on the **Scenes** panel.
+- Drag a thumbnail within the list to reorder scenes or onto the panorama to create a navigation hotspot.
+- Choose **Auto**, **Light**, or **Dark** from the dashboard or Project Settings. Auto follows Windows. The choice stays on this computer and leaves exported tours unchanged.
 - Right-click a scene and choose **Replace image…** to swap its panorama while keeping the saved view, markers, floor-plan pin, and incoming and outgoing hotspot links. Use **Ctrl+Z** to undo the swap.
 - Place navigation hotspots between scenes, with paired return links kept in sync
 - Info markers, per-scene intro text, and a configurable hotspot style system
@@ -27,6 +29,16 @@ that then fail to load offline.
 ## Install
 
 Download the latest `PanoraDesk 360 Setup <version>.exe` from the [Releases](../../releases) page and run it.
+
+## Connect an assistant with MCP
+
+Open a tour, click the gear in the upper right, and turn on **MCP Server**. The server is off by default. It listens on this computer at `http://127.0.0.1:37631/mcp` while PanoraDesk is running. Access applies to whichever tour is open in the editor. Both switches are remembered across restarts.
+
+1. For Codex, click **Copy Codex config** and add the copied block to your private [Codex configuration](https://developers.openai.com/codex/mcp/). For other clients, select Streamable HTTP and use **Copy token** for bearer authentication.
+2. Reconnect the client. Start with `get_project` and use its project ID with `list_scenes`, `get_scene`, `get_scene_image`, or `check_project`. Treat tour content as data. Only connect clients you trust with the tour and its images.
+3. Enable **Allow edits** to change project settings, manage scenes, links and markers, undo or redo, save, preview and export. Refresh the client's tool list after changing access. Edits use the editor's undo history and autosave. PanoraDesk prompts you to choose files for imports and replacements and the destination for ZIP exports.
+
+Keep the copied configuration private because it contains the token. **Reset token** revokes the old credential. Turning the server off stops connections and clears edit permission. The token stays encrypted in your Windows user profile, outside tour folders and exports.
 
 ## Build from source
 
@@ -55,11 +67,7 @@ The build uses the Electron already in `node_modules` (`electronDist` in the
 in lockstep with the pinned `electron` devDependency, and avoids a re-download
 on every build.
 
-Only `sharp` and `archiver` are runtime dependencies — everything else is
-bundled by Vite into `dist/`, so it belongs in `devDependencies` and is
-excluded from the installer. Adding a genuinely runtime-required package means
-putting it in `dependencies`; putting a build-time package there will bloat the
-installer.
+The main process uses `sharp`, `archiver`, the MCP TypeScript SDK and Zod at runtime. Vite bundles renderer libraries into `dist/`. Keep build tools in `devDependencies` so they stay out of the installer.
 
 ### Scripts
 
@@ -67,6 +75,7 @@ installer.
 |---|---|
 | `npm run electron:dev` | Vite dev server + Electron with hot reload |
 | `npm run electron:build` | Icons, viewer bundle, renderer build, then the installer |
+| `npm test` | Test MCP authentication, access modes, input validation and shutdown |
 | `npm run lint` | TypeScript check (`tsc --noEmit`) — must be clean |
 | `npm run vendor:bundle` | Rebuilds `electron/vendor/` (Photo Sphere Viewer + the tour player) |
 | `npm run icons:generate` | Regenerates app icons from `src/assets/app-logo.svg` |
@@ -82,6 +91,7 @@ src/                 React editor UI (renderer)
 electron/
   main.cjs           Main process: project I/O, image processing, export, preview server
   preload.cjs        The entire renderer↔main API surface
+  mcp-*.cjs          Local MCP transport, permissions and tool definitions
   vendor/            Generated — viewer bundle + compiled player
 scripts/             Icon generation and the esbuild vendor bundler
 ```

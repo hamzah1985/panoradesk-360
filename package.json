@@ -1,7 +1,7 @@
 {
   "name": "panoradesk-360",
   "productName": "PanoraDesk 360",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "private": true,
   "description": "Desktop editor for building interactive 360° virtual tours from panorama photos, exporting self-contained websites that run offline.",
   "keywords": [
@@ -29,6 +29,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "test": "node --test scripts/test-mcp.cjs",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
@@ -42,8 +43,10 @@
     "electron:build": "npm run icons:generate && npm run vendor:bundle && npm run build && electron-builder --win --x64"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "archiver": "^7.0.1",
-    "sharp": "^0.35.3"
+    "sharp": "^0.35.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@photo-sphere-viewer/autorotate-plugin": "^5.14.1",

@@ -14,6 +14,8 @@ installer is under the GPL or AGPL.
 | [React](https://react.dev/) / React DOM | MIT | |
 | [sharp](https://sharp.pixelplumbing.com/) | Apache-2.0 | Panorama resizing in the main process. |
 | [libvips](https://www.libvips.org/) (via `@img/sharp-win32-x64`) | LGPL-3.0-or-later | Redistributed unmodified as a shared library. Under the LGPL you may replace it; the binary lives at `resources/app.asar.unpacked/node_modules/@img/`. |
+| [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) | MIT | Local Streamable HTTP server and MCP tools. |
+| [Zod](https://github.com/colinhacks/zod) | MIT | Input validation for MCP tools. |
 | [archiver](https://github.com/archiverjs/node-archiver) | MIT | ZIP export. |
 | [Lucide](https://lucide.dev/) icons | ISC | UI icons. |
 | [Motion](https://motion.dev/) | MIT | UI animation. |

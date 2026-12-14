@@ -199,7 +199,7 @@ const FloorPlanPanel: React.FC<FloorPlanPanelProps> = ({ onClose }) => {
   if (!project) return null;
 
   return (
-    <div className="absolute bottom-20 right-6 w-96 bg-white/90 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 overflow-hidden flex flex-col z-40 animate-in slide-in-from-bottom-4 duration-300">
+    <div className="pd-panel absolute bottom-20 right-6 w-96 bg-white/90 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 overflow-hidden flex flex-col z-40 animate-in slide-in-from-bottom-4 duration-300">
       <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-white">
         <div className="flex items-center gap-2">
           <MapIcon className="w-4 h-4 text-primary" />
