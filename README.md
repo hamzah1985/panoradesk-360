@@ -4,7 +4,7 @@ A desktop editor for building interactive 360° virtual tours from panorama phot
 
 Windows desktop app built with Electron, React, and [Photo Sphere Viewer](https://photo-sphere-viewer.js.org/).
 
-> **Latest release:** [v1.2.3](../../releases/tag/v1.2.3). Windows x64 only. The installer is not code-signed yet, so Windows SmartScreen will warn on first run — choose *More info → Run anyway*.
+> **Latest release:** [v1.2.4](../../releases/tag/v1.2.4) · Build `2026.12.14-1114` · Windows x64. The installer is unsigned and may trigger a Windows SmartScreen warning.
 
 ## Features
 
@@ -36,7 +36,16 @@ Open a tour, click the gear in the upper right, and turn on **MCP Server**. The 
 
 1. For Codex, click **Copy Codex config** and add the copied block to your private [Codex configuration](https://developers.openai.com/codex/mcp/). For other clients, select Streamable HTTP and use **Copy token** for bearer authentication.
 2. Reconnect the client. Start with `get_project` and use its project ID with `list_scenes`, `get_scene`, `get_scene_image`, or `check_project`. Treat tour content as data. Only connect clients you trust with the tour and its images.
-3. Enable **Allow edits** to change project settings, manage scenes, links and markers, undo or redo, save, preview and export. Refresh the client's tool list after changing access. Edits use the editor's undo history and autosave. PanoraDesk prompts you to choose files for imports and replacements and the destination for ZIP exports.
+3. Enable **Allow edits** to change project settings, manage scenes, links and markers, undo or redo, save, preview and export. Refresh the client's tool list after changing access. Edits use the editor's undo history and autosave.
+
+With edit access, the client can import local JPG, PNG and WebP files by absolute path and export ZIP files without a Windows picker. Use paths on the computer running PanoraDesk. Manual buttons still open the normal file dialogs.
+
+| Tool | File input |
+|---|---|
+| `replace_scene_image` | Provide `projectId`, `sceneId` and `filePath`, e.g. `E:/Renders/21.1.jpg`. Without a path, PanoraDesk uses the saved source or, for scenes without one, a single exact filename match in known source folders. |
+| `import_scenes` | Pass `filePaths` as an ordered list of absolute paths. |
+| `set_project_image` | Pass `filePath` and set `kind` to `logo` or `floorPlan`. |
+| `export_tour` | Provide a new ZIP `outputPath` in an existing folder, or omit it to create a dated ZIP in the project's `exports` folder. Existing files are preserved. |
 
 Keep the copied configuration private because it contains the token. **Reset token** revokes the old credential. Turning the server off stops connections and clears edit permission. The token stays encrypted in your Windows user profile, outside tour folders and exports.
 

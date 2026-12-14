@@ -12,6 +12,8 @@ const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const link = z.union([z.literal(''), z.httpUrl().max(2048)]);
 const project = { projectId: id.describe('ID returned by get_project') };
 const scene = { ...project, sceneId: id };
+const imagePath = z.string().min(1).max(32767).regex(/\.(?:jpe?g|png|webp)$/i)
+  .describe('Absolute local JPG, PNG or WebP file path on the PanoraDesk computer. Use the supplied path directly.');
 const fields = {
   label: name, targetSceneId: id, yaw, pitch, targetYaw: yaw, targetPitch: pitch,
   entryYaw: yaw, entryPitch: pitch, customTargetView: z.boolean(),
@@ -60,13 +62,17 @@ const edits = {
   update_marker: ['Edit a marker.', z.strictObject({ ...scene, markerId: id, changes: z.strictObject(marker).partial() })],
   remove_object: ['Remove a marker or hotspot. Only remove the paired hotspot if requested.',
     z.strictObject({ ...scene, objectId: id, removeLinked: z.boolean().optional() })],
-  import_scenes: ['Ask the user to choose one or more panoramas in PanoraDesk.', z.strictObject(project)],
-  replace_scene_image: ['Ask the user to choose a new panorama. Preserves the scene and its links.', z.strictObject(scene)],
-  set_project_image: ['Ask the user to choose a logo or floor plan.', z.strictObject({ ...project, kind: z.enum(['logo', 'floorPlan']) })],
+  import_scenes: ['Import and save panoramas in order without a file picker.',
+    z.strictObject({ ...project, filePaths: z.array(imagePath).min(1).max(500) })],
+  replace_scene_image: ['Replace and save a panorama without a file picker. Pass filePath if known. Otherwise reload the original or match the scene name in known source folders. Keeps settings and links.',
+    z.strictObject({ ...scene, filePath: imagePath.optional() })],
+  set_project_image: ['Set a logo or floor plan directly from a local image without a dialog.',
+    z.strictObject({ ...project, kind: z.enum(['logo', 'floorPlan']), filePath: imagePath })],
   undo: ['Undo the last editor action, including manual edits.', z.strictObject(project)],
   redo: ['Redo the last undone editor action.', z.strictObject(project)],
   save_project: ['Flush pending changes to the project file.', z.strictObject(project)],
   preview_tour: ['Open a local preview window for the current tour.', z.strictObject(project)],
-  export_tour: ['Export a website ZIP. The user chooses the destination in PanoraDesk.', z.strictObject(project)],
+  export_tour: ['Export a website ZIP automatically. Defaults to a new file in the project exports folder. Never overwrites an existing file.',
+    z.strictObject({ ...project, outputPath: z.string().max(32767).regex(/\.zip$/i).describe('Absolute local path for a new ZIP file').optional() })],
 };
 module.exports = { reads, edits };

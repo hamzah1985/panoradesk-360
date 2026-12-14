@@ -4,7 +4,7 @@ import type { z } from 'zod';
 type Tools = typeof import('../../electron/mcp-tools.cjs');
 type Catalog = Tools['reads'] & Tools['edits'];
 export type McpCommand = {
-  [K in keyof Catalog]: { name: K; args: z.infer<Extract<Catalog[K][number], z.ZodType>>; revision: number }
+  [K in keyof Catalog]: { id: string; name: K; args: z.infer<Extract<Catalog[K][number], z.ZodType>>; revision: number }
 }[keyof Catalog];
 export type McpStatus = { enabled: boolean; allowEdits: boolean; revision: number; url: string; error: string };
 
@@ -82,6 +82,8 @@ export type ProjectHealthResult = {
 };
 
 export interface DesktopApi {
+  mcpFiles: (id: string, project: Project, options?: ExportOptions) =>
+    Promise<SceneImportResult | SceneReplaceResult | AssetUploadResult | ExportResult | null>;
   mcpSettings: (action: 'status' | 'configure' | 'rotate' | 'copy-config' | 'copy-token',
     options?: Pick<McpStatus, 'enabled' | 'allowEdits'>) => Promise<McpStatus>;
   onMcpCommand: (handler: (command: McpCommand) => Promise<unknown>) => () => void;

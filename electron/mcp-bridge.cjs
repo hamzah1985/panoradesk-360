@@ -5,7 +5,7 @@ const fs = require('node:fs');
 
 const port = 37631;
 
-async function registerMcp(getWindow) {
+async function registerMcp(getWindow, fileHandlers) {
   const file = path.join(app.getPath('userData'), 'mcp-settings.json');
   const pending = new Map();
   let access = { enabled: false, allowEdits: false, revision: 0 };
@@ -36,7 +36,7 @@ async function registerMcp(getWindow) {
     const id = randomUUID();
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('Editor timed out. Check the tour before retrying.')), 120000);
-      pending.set(id, { resolve, reject, timer, contents });
+      pending.set(id, { resolve, reject, timer, contents, name, args, grant });
       contents.send('mcp:command', { id, revision: grant.revision, name, args });
     }).finally(() => {
       clearTimeout(pending.get(id)?.timer);
@@ -104,6 +104,23 @@ async function registerMcp(getWindow) {
         '"\nhttp_headers = { Authorization = "Bearer ' + token + '" }\n');
     } else throw new Error('Unknown MCP setting.');
     return status();
+  });
+  // Only a live, authenticated edit can use a path. The renderer supplies
+  // its current project, never a replacement path or a different tool.
+  ipcMain.handle('mcp:files', (event, id, project, options) => {
+    const request = pending.get(id);
+    const check = () => {
+      if (!request || pending.get(id) !== request || request.grant !== access || !access.allowEdits
+        || changing || request.contents !== getWindow()?.webContents || project?.id !== request.args.projectId) {
+        throw new Error('MCP request or project is no longer active.');
+      }
+    };
+    check();
+    if (!isEditor(event) || request.used || !Object.hasOwn(fileHandlers, request.name)) {
+      throw new Error('Invalid MCP file operation.');
+    }
+    request.used = true;
+    return fileHandlers[request.name]({ event, project, args: request.args, options, check });
   });
   ipcMain.on('mcp:reply', (event, { id, result, error }) => {
     const request = pending.get(id);

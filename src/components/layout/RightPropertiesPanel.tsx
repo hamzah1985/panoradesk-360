@@ -401,7 +401,7 @@ const RightPropertiesPanel = () => {
         {selectedId && (
           <button
             onClick={() => requestViewerObjectDelete(scene.id, selectedId)}
-            className="p-1.5 text-red-400 hover:bg-red-50 rounded-lg transition-colors"
+            className="pd-remove p-1.5 rounded-lg"
             title="Delete Selected"
           >
             <Trash2 className="w-4 h-4" />
@@ -581,7 +581,9 @@ const RightPropertiesPanel = () => {
 
         {hotspot && activeTab === 'hotspot' && (
           <section className="pt-6 border-t border-slate-100">
-            <div className="flex items-center gap-2 mb-4 text-red-500"><MapPin className="w-4 h-4" /><h3 className="font-bold text-sm uppercase tracking-widest">Navigation Hotspot</h3></div>
+            <h3 className="flex items-center gap-2 mb-4 font-semibold text-sm text-slate-700">
+              <MapPin className="w-4 h-4 text-primary" /> Navigation Hotspot
+            </h3>
             <div className="space-y-4">
               <div><label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Display Label</label><BufferedTextInput type="text" value={hotspot.label} onCommit={(v) => updateHotspot(scene.id, hotspot.id, { label: v })} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm" /></div>
               <div>
@@ -824,9 +826,9 @@ const RightPropertiesPanel = () => {
               </button>
               <button
                 onClick={() => requestViewerObjectDelete(scene.id, hotspot.id)}
-                className="w-full px-3 py-2 rounded-lg bg-red-50 text-red-600 border border-red-100 text-xs font-semibold"
+                className="pd-remove w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold"
               >
-                Delete
+                Delete hotspot
               </button>
               <p className="text-[11px] text-slate-500">Drag the hotspot directly in the panorama to reposition it.</p>
             </div>
@@ -863,7 +865,9 @@ const RightPropertiesPanel = () => {
 
         {marker && activeTab === 'marker' && (
           <section className="pt-6 border-t border-slate-100">
-            <div className="flex items-center gap-2 mb-4 text-blue-500"><Info className="w-4 h-4" /><h3 className="font-bold text-sm uppercase tracking-widest">Info Marker</h3></div>
+            <h3 className="flex items-center gap-2 mb-4 font-semibold text-sm text-slate-700">
+              <Info className="w-4 h-4 text-primary" /> Info Marker
+            </h3>
             <div className="space-y-4">
               <div><label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Title</label><input type="text" value={marker.title} onChange={(e) => updateMarker(scene.id, marker.id, { title: e.target.value })} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm" /></div>
               <div><label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Description</label><textarea rows={4} value={marker.description} onChange={(e) => updateMarker(scene.id, marker.id, { description: e.target.value })} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs resize-none" /></div>

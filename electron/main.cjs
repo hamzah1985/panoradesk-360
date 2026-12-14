@@ -7,6 +7,7 @@ const http = require('node:http');
 const { createHash } = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 const archiver = require('archiver');
+const mcpFiles = require('./mcp-files.cjs');
 
 let sharp = null;
 try {
@@ -1036,7 +1037,7 @@ async function importSceneImageToProject(projectDir, sourcePath, targetSubfolder
   try {
     await fs.rm(dest, { force: true });
   } catch {}
-  if (requireDecode) throw new Error('Could not decode the replacement panorama.');
+  if (requireDecode) throw new Error('Could not decode the panorama.');
   return copyImageToProject(projectDir, sourcePath, targetSubfolder);
 }
 
@@ -1496,17 +1497,27 @@ async function replaceStagedPathsAtomically(replacements) {
     }));
 }
 
-async function writeZipAtomically(sourceDir, outputZip) {
+async function writeZipAtomically(sourceDir, outputZip, checkMcpAccess) {
   const targetPath = path.resolve(outputZip);
   await ensureDir(path.dirname(targetPath));
   if (await pathExists(targetPath)) {
+    if (checkMcpAccess) throw new Error('ZIP already exists. Choose a new outputPath.');
     const targetStat = await fs.stat(targetPath);
     if (!targetStat.isFile()) throw new Error(`The selected ZIP destination is not a file: ${targetPath}`);
   }
   const stagedPath = siblingWorkPath(targetPath, 'staging');
   try {
     await writeZipFromFolder(sourceDir, stagedPath);
-    await replaceStagedPathsAtomically([{ stagedPath, targetPath }]);
+    if (checkMcpAccess) {
+      checkMcpAccess();
+      // Publishing must also be exclusive if another export won the race.
+      await fs.link(stagedPath, targetPath).catch(async (err) => {
+        if (!['EPERM', 'ENOTSUP', 'EOPNOTSUPP'].includes(err.code)) throw err;
+        await fs.copyFile(stagedPath, targetPath, fsSync.constants.COPYFILE_EXCL);
+      });
+    } else {
+      await replaceStagedPathsAtomically([{ stagedPath, targetPath }]);
+    }
   } finally {
     try { await fs.rm(stagedPath, { force: true }); } catch {}
   }
@@ -3077,6 +3088,10 @@ app.whenReady().then(async () => {
       typeof filePath !== 'string' || !path.isAbsolute(filePath) || !/\.(?:jpe?g|png|webp)$/i.test(filePath))) {
       throw new Error('Invalid scene image paths.');
     }
+    return importScenes(_evt, project, filePaths);
+  });
+
+  const importScenes = async (_evt, project, filePaths, checkMcpAccess) => {
     if (!filePaths.length) {
       return { projectPath: getProjectDir(project), scenes: [] };
     }
@@ -3100,6 +3115,7 @@ app.whenReady().then(async () => {
       const total = filePaths.length;
       const requestedIdentityKey = await projectIdentityKey(requestedProjectDir, project?.id);
       const assertImportIsActive = () => {
+        checkMcpAccess?.();
         if (_evt.sender.isDestroyed()) throw new Error('Scene import was canceled because the app window closed.');
         if (deletingProjectIds.has(project?.id)) throw new Error('Scene import was canceled because the project is being deleted.');
         if (retiredProjectIdentities.has(requestedIdentityKey)) {
@@ -3132,12 +3148,14 @@ app.whenReady().then(async () => {
           const imageRel = await importSceneImageToProject(projectDir, sourcePath, 'panoramas', {
             maxEdge: SCENE_IMPORT_MAX_EDGE,
             quality: SCENE_IMPORT_JPEG_QUALITY,
+            requireDecode: !!checkMcpAccess,
           });
           rememberCreatedFile(imageRel);
           assertImportIsActive();
           const thumbRel = await importSceneImageToProject(projectDir, sourcePath, 'thumbnails', {
             maxEdge: SCENE_THUMBNAIL_MAX_EDGE,
             quality: SCENE_THUMBNAIL_JPEG_QUALITY,
+            requireDecode: !!checkMcpAccess,
           });
           rememberCreatedFile(thumbRel);
           items.push({
@@ -3168,12 +3186,12 @@ app.whenReady().then(async () => {
         throw error;
       }
     });
-  });
+  };
 
   // Imports one image file as a replacement for an existing scene's panorama.
   // The renderer swaps the paths on the scene, so hotspots, markers, and
   // orientation are untouched. Old files are left in place so undo stays valid.
-  const importReplacementImage = (project, sourcePath) => {
+  const importReplacementImage = (project, sourcePath, checkMcpAccess) => {
     const requestedProjectDir = getProjectDir(project);
     if (deletingProjectIds.has(project?.id)) return null;
     return enqueueProjectSave(requestedProjectDir, project?.id, async () => {
@@ -3196,6 +3214,7 @@ app.whenReady().then(async () => {
           requireDecode: true,
         });
         createdFiles.push(projectAbsolute(projectDir, thumbnail));
+        checkMcpAccess?.();
         return { projectPath: projectDir, image, thumbnail, sourcePath };
       } catch (error) {
         for (const createdFile of createdFiles.reverse()) {
@@ -3317,20 +3336,7 @@ app.whenReady().then(async () => {
     });
     if (result.canceled || result.filePaths.length === 0) return null;
 
-    const requestedProjectDir = getProjectDir(project);
-    if (deletingProjectIds.has(project?.id)) return null;
-    if (await isRetiredProjectIdentity(requestedProjectDir, project?.id)) {
-      throw new Error('This project copy received a new identity. Reopen it before uploading a logo.');
-    }
-    return enqueueProjectSave(requestedProjectDir, project?.id, async () => {
-      if (deletingProjectIds.has(project?.id)) return null;
-      if (await isRetiredProjectIdentity(requestedProjectDir, project?.id)) {
-        throw new Error('This project copy received a new identity. Reopen it before uploading a logo.');
-      }
-      const projectDir = await ensureProjectScaffold(project);
-      const rel = await copyImageToProject(projectDir, result.filePaths[0], path.join('assets', 'logo'));
-      return { projectPath: projectDir, path: rel };
-    });
+    return uploadProjectImage(project, result.filePaths[0], 'logo');
   });
 
   ipcMain.handle('media:upload-floorplan', async (_evt, project) => {
@@ -3340,21 +3346,23 @@ app.whenReady().then(async () => {
     });
     if (result.canceled || result.filePaths.length === 0) return null;
 
+    return uploadProjectImage(project, result.filePaths[0], 'floorPlan');
+  });
+
+  const uploadProjectImage = (project, sourcePath, kind, checkMcpAccess) => {
     const requestedProjectDir = getProjectDir(project);
     if (deletingProjectIds.has(project?.id)) return null;
-    if (await isRetiredProjectIdentity(requestedProjectDir, project?.id)) {
-      throw new Error('This project copy received a new identity. Reopen it before uploading a floor plan.');
-    }
     return enqueueProjectSave(requestedProjectDir, project?.id, async () => {
       if (deletingProjectIds.has(project?.id)) return null;
       if (await isRetiredProjectIdentity(requestedProjectDir, project?.id)) {
-        throw new Error('This project copy received a new identity. Reopen it before uploading a floor plan.');
+        throw new Error('This project copy received a new identity. Reopen it before uploading an image.');
       }
       const projectDir = await ensureProjectScaffold(project);
-      const rel = await copyImageToProject(projectDir, result.filePaths[0], path.join('assets', 'floorplans'));
+      checkMcpAccess?.();
+      const rel = await copyImageToProject(projectDir, sourcePath, path.join('assets', kind === 'logo' ? 'logo' : 'floorplans'));
       return { projectPath: projectDir, path: rel };
     });
-  });
+  };
 
   ipcMain.handle('projects:health-check', async (_evt, project, options) => {
     return runProjectHealthCheck(project, options);
@@ -3370,7 +3378,10 @@ app.whenReady().then(async () => {
       filters: [{ name: 'ZIP Archive', extensions: ['zip'] }],
     });
     if (result.canceled || !result.filePath) return { canceled: true };
-    return runCriticalMainOperation('website ZIP export', async () => {
+    return exportZip(project, options, result.filePath);
+  });
+
+  const exportZip = (project, options, outputPath, checkMcpAccess) => runCriticalMainOperation('website ZIP export', async () => {
     const health = await runProjectHealthCheck(project, options);
     if (!health.ok) {
       return { canceled: true, notes: `Health check failed:\n${health.issues.join('\n')}` };
@@ -3380,7 +3391,7 @@ app.whenReady().then(async () => {
     let exported;
     try {
       exported = await performExport(project, { ...(options || {}), zipOutput: false }, tmpDir);
-      await writeZipAtomically(exported.exportDir, result.filePath);
+      await writeZipAtomically(exported.exportDir, outputPath, checkMcpAccess);
     } finally {
       try {
         await fs.rm(tmpDir, { recursive: true, force: true });
@@ -3391,10 +3402,9 @@ app.whenReady().then(async () => {
 
     return {
       canceled: false,
-      zipPath: result.filePath,
+      zipPath: outputPath,
       iframeCode: iframeSnippet(exported.folderName, options?.iframe),
     };
-    });
   });
 
   ipcMain.handle('system:open-path', async (_evt, targetPath) => {
@@ -3614,7 +3624,33 @@ app.whenReady().then(async () => {
     }),
   ));
 
-  await require('./mcp-bridge.cjs').registerMcp(() => mainWindow);
+  await require('./mcp-bridge.cjs').registerMcp(() => mainWindow, {
+    async import_scenes({ event, project, args, check }) {
+      const files = [];
+      for (const source of args.filePaths) files.push(await mcpFiles.imageFile(source));
+      check();
+      return importScenes(event, project, files, check);
+    },
+    async replace_scene_image({ project, args, check }) {
+      const source = await mcpFiles.replacementFile(project, args);
+      check();
+      return importReplacementImage(project, source, check);
+    },
+    async set_project_image({ project, args, check }) {
+      const source = await mcpFiles.imageFile(args.filePath);
+      const valid = sharp
+        ? await sharp(source).metadata().then(meta => ['jpeg', 'webp', 'png'].includes(meta.format)).catch(() => false)
+        : !nativeImage.createFromPath(source).isEmpty();
+      if (!valid) throw new Error('Could not decode the project image.');
+      check();
+      return uploadProjectImage(project, source, args.kind, check);
+    },
+    async export_tour({ project, args, options, check }) {
+      const target = await mcpFiles.zipDestination(getProjectDir(project), 'panoradesk360-' + slugify(project.name), args.outputPath);
+      check();
+      return exportZip(project, options, target, check);
+    },
+  });
   await createWindow();
 
   app.on('activate', async () => {

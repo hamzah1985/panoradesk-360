@@ -25,8 +25,8 @@ const AppShell = () => {
 
   const tools = [
     { id: 'select' as const, icon: MousePointer2, label: 'Select', shortcut: 'S', enabled: true },
-    { id: 'hotspot' as const, icon: MapPin, label: 'Hotspot', shortcut: 'H', enabled: hasNavigationTargets, iconColor: 'text-red-400' },
-    { id: 'marker' as const, icon: Info, label: 'Marker', shortcut: 'M', enabled: true, iconColor: 'text-blue-400' },
+    { id: 'hotspot' as const, icon: MapPin, label: 'Hotspot', shortcut: 'H', enabled: hasNavigationTargets },
+    { id: 'marker' as const, icon: Info, label: 'Marker', shortcut: 'M', enabled: true },
   ];
 
   React.useEffect(() => {
@@ -123,7 +123,7 @@ const AppShell = () => {
                     !tool.enabled && 'opacity-40 cursor-not-allowed hover:text-slate-400 hover:bg-transparent',
                   )}
                 >
-                  <tool.icon className={cn('w-3.5 h-3.5', activeTool === tool.id ? (tool.iconColor || 'text-primary') : 'text-slate-500')} />
+                  <tool.icon className={cn('w-3.5 h-3.5', activeTool !== tool.id && 'text-slate-500')} />
                   {tool.label}
                 </button>
               ))}

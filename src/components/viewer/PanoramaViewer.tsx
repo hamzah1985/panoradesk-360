@@ -1881,8 +1881,8 @@ const [viewerTick, setViewerTick] = React.useState(0);
         </div>
       )}
       {!isPreview && activeTool === 'hotspot' && (
-        <div className="absolute right-4 bottom-16 z-20 rounded-lg border border-red-400/30 bg-slate-900/85 px-3 py-2">
-          <div className="text-[11px] font-semibold text-red-300">Hotspot Mode</div>
+        <div className="absolute right-4 bottom-16 z-20 rounded-lg border border-white/15 bg-slate-900/85 px-3 py-2">
+          <div className="text-xs font-semibold text-slate-100">Hotspot Mode</div>
           <div className="text-[11px] text-slate-300">Click in the panorama to add a hotspot.</div>
           <div className="text-[11px] text-slate-400 mt-0.5">Tip: Ctrl + Click = target entry view, Alt + Click = return hotspot position.</div>
         </div>

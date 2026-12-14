@@ -67,8 +67,8 @@ const AddHotspotModal: React.FC<AddHotspotModalProps> = ({ sceneId, coords, onCr
     <div onMouseDown={onClose} className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] animate-in fade-in duration-200">
       <div onMouseDown={(e) => e.stopPropagation()} className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
         <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-          <div className="flex items-center gap-3 text-red-500">
-            <div className="p-2 bg-red-50 rounded-xl">
+          <div className="flex items-center gap-3 text-primary">
+            <div className="p-2 bg-primary/10 rounded-xl">
               <MapPin className="w-5 h-5" />
             </div>
             <h2 className="text-xl font-bold text-slate-800">Add Hotspot</h2>
@@ -89,7 +89,7 @@ const AddHotspotModal: React.FC<AddHotspotModalProps> = ({ sceneId, coords, onCr
             <input
               type="text"
               placeholder="e.g. Master Bedroom"
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-red-500/20"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-primary/30"
               value={label}
               onChange={(e) => {
                 setLabelTouched(true);
@@ -103,7 +103,7 @@ const AddHotspotModal: React.FC<AddHotspotModalProps> = ({ sceneId, coords, onCr
 
           <div>
             <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block mb-2">Target Scene</label>
-            <select className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-red-500/20" value={targetId} onChange={(e) => setTargetId(e.target.value)}>
+            <select className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-primary/30" value={targetId} onChange={(e) => setTargetId(e.target.value)}>
               <option value="">Select a scene...</option>
               {targetScenes.map((s) => (
                 <option key={s.id} value={s.id}>{s.name}</option>
@@ -116,7 +116,7 @@ const AddHotspotModal: React.FC<AddHotspotModalProps> = ({ sceneId, coords, onCr
           <div>
             <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block mb-2">Icon</label>
             <select
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-red-500/20"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-primary/30"
               value={icon}
               onChange={(e) => setIcon(normalizeHotspotIconId(e.target.value))}
             >
@@ -128,7 +128,7 @@ const AddHotspotModal: React.FC<AddHotspotModalProps> = ({ sceneId, coords, onCr
           <div>
             <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block mb-2">Navigation Style</label>
             <select
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-red-500/20"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-primary/30"
               value={navigationMode}
               onChange={(e) => {
                 if (e.target.value === 'marzipano') setNavigationMode('marzipano');
@@ -144,7 +144,7 @@ const AddHotspotModal: React.FC<AddHotspotModalProps> = ({ sceneId, coords, onCr
 
           <div className="pt-4 flex gap-3">
             <button onClick={onClose} className="flex-1 px-4 py-3 text-slate-500 font-bold hover:bg-slate-50 rounded-xl transition-all">Cancel</button>
-            <button disabled={!canCreate} onClick={handleSave} className="flex-1 px-4 py-3 bg-red-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-xl shadow-lg shadow-red-500/20 hover:brightness-110 transition-all">Create Hotspot</button>
+            <button disabled={!canCreate} onClick={handleSave} className="flex-1 px-4 py-3 bg-primary disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-xl shadow-sm hover:brightness-110 transition-all">Create Hotspot</button>
           </div>
           <div className="text-[11px] text-slate-500">Press Enter to create hotspot.</div>
         </div>

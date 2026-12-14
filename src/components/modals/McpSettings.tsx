@@ -76,7 +76,7 @@ export default function McpSettings() {
             <div>
               <div className="text-sm font-medium text-slate-800">Allow edits</div>
               <p className="text-xs text-slate-600 mt-0.5">{edits
-                ? 'The assistant can change scenes and links. Edits save automatically.'
+                ? 'Assistants can edit tours, import local images and export ZIPs without dialogs. Changes save automatically.'
                 : 'Read-only access includes panorama images, markers and hotspot links.'}</p>
             </div>
             <Switch label="Allow MCP edits" checked={edits} disabled={busy}

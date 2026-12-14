@@ -163,8 +163,11 @@ export async function handleMcpCommand(command: McpCommand) {
         const options = buildExportOptionsFromProject(latest);
         if (name === 'preview_tour') await desktop.previewWebExport(latest, options);
         else {
-          const result = await desktop.exportWebProject(latest, options);
-          return { canceled: result.canceled, notes: result.notes };
+          const result = await desktop.mcpFiles(command.id, latest, options);
+          if (!result || !('zipPath' in result) || !result.zipPath) {
+            throw new Error(result && 'notes' in result ? result.notes : 'Export failed.');
+          }
+          return { zipPath: result.zipPath };
         }
         break;
       }
@@ -172,31 +175,34 @@ export async function handleMcpCommand(command: McpCommand) {
       case 'import_scenes':
       case 'replace_scene_image':
         return await runProjectOperation(project.id, async () => {
-          if (name === 'import_scenes') {
-            const result = await desktop.importSceneImages(project);
-            if (!result.scenes.length) return { canceled: true };
-            await requireAccess(true);
-            if (result.projectPath !== project.path) state.updateProject({ path: result.projectPath });
+          const result = await desktop.mcpFiles(command.id, project);
+          if (!result || !('projectPath' in result)) throw new Error('The project is unavailable.');
+          await requireAccess(true);
+          const live = useProjectStore.getState().project!;
+          if (live.path && live.path !== result.projectPath) throw new Error('Project folder changed during import.');
+          let summary;
+          if (name === 'import_scenes' && 'scenes' in result) {
+            if (result.scenes.length !== args.filePaths.length) throw new Error('Scene import was interrupted.');
+            if (!live.path) state.updateProject({ path: result.projectPath });
             for (const scene of result.scenes) state.addScene({ ...scene, initialYaw: 0, initialPitch: 0, initialZoom: 20 });
-            return { imported: result.scenes.length };
-          }
-          if (name === 'replace_scene_image') {
-            const result = await desktop.replaceSceneImage(project);
-            if (!result) return { canceled: true };
-            await requireAccess(true);
-            const current = useProjectStore.getState().project!.scenes.find(s => s.id === args.sceneId);
-            if (current?.image !== find(args.sceneId).image) throw new Error('The scene changed during replacement.');
-            const { image, thumbnail, sourcePath, projectPath } = result;
-            if (projectPath !== project.path) state.updateProject({ path: projectPath });
+            const added = useProjectStore.getState().project!.scenes.slice(live.scenes.length);
+            summary = { imported: added.length, scenes: added.map(s => ({ id: s.id, name: s.name })) };
+          } else if (name === 'replace_scene_image' && 'image' in result) {
+            const current = live.scenes.find(s => s.id === args.sceneId);
+            if (!current || current.image !== find(args.sceneId).image) throw new Error('The scene changed during replacement.');
+            const { image, thumbnail, sourcePath } = result;
+            if (!live.path) state.updateProject({ path: result.projectPath });
             state.updateScene(args.sceneId, { image, thumbnail, sourcePath });
-          } else {
-            const logo = args.kind === 'logo';
-            const result = await (logo ? desktop.uploadLogo(project) : desktop.uploadFloorPlan(project));
-            if (!result) return { canceled: true };
-            await requireAccess(true);
-            state.updateProject({ [logo ? 'logo' : 'floorPlanImage']: result.path, path: result.projectPath });
-          }
-          return { canceled: false };
+            summary = { replaced: true, sceneId: current.id, name: current.name, image, thumbnail };
+          } else if (name === 'set_project_image' && 'path' in result) {
+            state.updateProject({ [args.kind === 'logo' ? 'logo' : 'floorPlanImage']: result.path, path: result.projectPath });
+            summary = { kind: args.kind, image: result.path };
+          } else throw new Error('Unexpected file operation result.');
+          // flushProject would wait for this operation itself. Save the updated
+          // snapshot through the editor queue before acknowledging the call.
+          await state.saveProject();
+          await requireAccess(true);
+          return { ...summary, saved: true };
         });
       default: throw new Error('Unsupported editor command.');
     }

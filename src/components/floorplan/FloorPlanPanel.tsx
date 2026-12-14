@@ -209,7 +209,7 @@ const FloorPlanPanel: React.FC<FloorPlanPanelProps> = ({ onClose }) => {
           {canClearCurrentPin && (
             <button
               onClick={clearCurrentScenePin}
-              className="p-1.5 rounded-lg hover:bg-red-50 text-red-400 transition-colors"
+              className="pd-remove p-1.5 rounded-lg"
               title="Remove current scene pin from map"
             >
               <Trash2 className="w-4 h-4" />
@@ -227,7 +227,7 @@ const FloorPlanPanel: React.FC<FloorPlanPanelProps> = ({ onClose }) => {
           {project.floorPlanImage && pinnedCount > 0 && (
             <button
               onClick={clearAllScenePins}
-              className="p-1.5 rounded-lg hover:bg-red-50 text-red-400 transition-colors"
+              className="pd-remove p-1.5 rounded-lg"
               title="Remove all scene pins"
             >
               <Trash2 className="w-4 h-4" />
@@ -236,7 +236,7 @@ const FloorPlanPanel: React.FC<FloorPlanPanelProps> = ({ onClose }) => {
           {project.floorPlanImage && (
             <button
               onClick={clearFloorPlanImage}
-              className="p-1.5 rounded-lg hover:bg-red-50 text-red-400 transition-colors"
+              className="pd-remove p-1.5 rounded-lg"
               title="Remove floor plan image and pins"
             >
               <ImageMinus className="w-4 h-4" />

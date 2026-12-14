@@ -1115,9 +1115,9 @@ const LeftSidebar = () => {
           >
             Move down
           </button>
-          <button onClick={() => { confirmDeleteScene(contextMenu.sceneId); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-sm text-red-300 hover:bg-red-500/10 rounded">Remove from tour</button>
+          <button onClick={() => { confirmDeleteScene(contextMenu.sceneId); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-sm pd-remove rounded">Remove from tour</button>
           <button onClick={() => { confirmDeleteSceneFromDisk(contextMenu.sceneId); setContextMenu(null); }}
-            className="w-full text-left px-3 py-1.5 text-sm text-red-300 hover:bg-red-500/10 rounded">Delete from disk…</button>
+            className="w-full text-left px-3 py-1.5 text-sm pd-remove rounded">Delete from disk…</button>
         </div>
       )}
 

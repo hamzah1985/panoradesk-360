@@ -10,6 +10,7 @@
   --pd-action: #e6bd73;
   --pd-active: #fff6e4;
   --pd-success: #087552;
+  --pd-danger: #a83240;
   --color-workspace: var(--pd-canvas);
   color-scheme: light;
 }
@@ -24,6 +25,7 @@
   --pd-accent: #edc57d;
   --pd-active: #372f23;
   --pd-success: #64dbae;
+  --pd-danger: #f4abb1;
 }
 .pd-chrome {
   --color-sidebar: var(--pd-panel);
@@ -85,6 +87,14 @@
   color: #221b11;
 }
 .pd-chrome button, .pd-panel button, .fixed.inset-0 button { cursor: pointer; }
+.pd-remove {
+  color: var(--pd-secondary);
+  transition: color .15s, background-color .15s;
+}
+.pd-remove:is(:hover, :focus-visible) {
+  color: var(--pd-danger);
+  background-color: color-mix(in srgb, var(--pd-danger) 10%, transparent);
+}
 button:disabled { cursor: not-allowed; }
 .pd-chrome .custom-scrollbar-dark::-webkit-scrollbar-thumb, .custom-scrollbar::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--pd-secondary) 40%, transparent);

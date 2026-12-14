@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
   mcpSettings: (action, options) => ipcRenderer.invoke('mcp:settings', action, options),
+  mcpFiles: (id, project, options) => ipcRenderer.invoke('mcp:files', id, project, options),
   onMcpCommand: (handle) => {
     const listener = async (_event, command) => {
       try {
