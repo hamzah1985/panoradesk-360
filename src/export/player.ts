@@ -4,6 +4,7 @@
 
 import { SHARED_VIEWER_INERTIA, SHARED_VIEWER_MOTION, SHARED_VIEWER_TRANSITION } from '../lib/viewerMotion';
 import { attachViewerInertia } from '../lib/viewerInertia';
+import { cancelVariant, cycleVariant, switchingVariant, variantButton } from '../lib/sceneVariants';
 import { createPanoramaPreloader, setPanoramaBounded } from '../lib/panoramaLoad';
 import {
   buildHotspotInnerHtml,
@@ -47,6 +48,7 @@ interface HotspotData {
 }
 
 interface SceneMarker {
+  cycleVariants?: boolean;
   id: string;
   yaw: number;
   pitch: number;
@@ -58,6 +60,7 @@ interface SceneMarker {
 }
 
 interface ProjectScene {
+  variants?: { image: string }[];
   id: string;
   name?: string;
   image?: string;
@@ -86,6 +89,7 @@ interface HotspotStyle {
 }
 
 interface Project {
+  startingSceneId?: string;
   name?: string;
   company?: string;
   logo?: string;
@@ -175,7 +179,8 @@ async function boot() {
   const minFov = isMobileLike ? 30 : SHARED_VIEWER_MOTION.minFov;
   const maxFov = isMobileLike ? 100 : SHARED_VIEWER_MOTION.maxFov;
 
-  const first = (project.scenes || []).find((scene) => !!scene.image);
+  const first = (project.scenes || []).find((scene) => scene.id === project.startingSceneId && scene.image)
+    || (project.scenes || []).find((scene) => !!scene.image);
   const plugins: any[] = [
     [MarkersPlugin, { markers: [], clickEventOnMarker: true }],
   ];
@@ -264,6 +269,17 @@ async function boot() {
   const floorplanMap = document.getElementById('pdFloorplanMap');
   const openFloorplanBtn = document.getElementById('pdOpenFloorplan') as HTMLButtonElement | null;
   const closeFloorplanBtn = document.getElementById('pdCloseFloorplan');
+  const midButton = document.getElementById('pdMid')!;
+  function setMid(enabled: boolean) {
+    document.body.classList.toggle('pdMid', enabled);
+    midButton.textContent = enabled ? 'Regular' : 'Mid';
+    midButton.title = enabled ? 'Regular view' : 'Mid view';
+    midButton.setAttribute('aria-pressed', String(enabled));
+  }
+  midButton.addEventListener('click', () => setMid(!document.body.classList.contains('pdMid')));
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !document.fullscreenElement && !event.defaultPrevented) setMid(false);
+  });
   const fullscreenBtn = document.getElementById('pdToggleFullscreen');
   const fullscreenFab = document.getElementById('pdFullscreenFab');
   const fullscreenFabIcon = document.getElementById('pdFullscreenFabIcon');
@@ -558,6 +574,15 @@ async function boot() {
       }
       usedMarkerIds.add(id);
       const title = String(m.title || 'Information').trim() || 'Information';
+      if (m.cycleVariants && scene.variants?.length) {
+        return [{
+          id, type: 'html', html: variantButton,
+          position: { yaw: Number(m.yaw), pitch: Number(m.pitch) },
+          anchor: 'center center',
+          tooltip: { content: escapeHtml(title), position: 'top center' },
+          data: { cycleVariants: true },
+        }];
+      }
       const description = String(m.description || '').trim();
       const image = String(m.image || '').trim();
       const link = normalizeExternalUrl(m.link);
@@ -617,7 +642,7 @@ async function boot() {
 
   // Match the preview: set markers on panorama-loaded + single RAF
   viewer.addEventListener('panorama-loaded', () => {
-    if (navigationInProgress) return;
+    if (switchingVariant(viewer) || navigationInProgress) return;
     const scene = getSceneById(currentSceneId);
     if (!scene) return;
     requestAnimationFrame(() => {
@@ -1006,6 +1031,7 @@ async function boot() {
 
   function updateScene(sceneId: string, options: SceneNavigationOptions = {}) {
     if (!getSceneById(sceneId)) return Promise.resolve(false);
+    cancelVariant(viewer);
     if (
       activeNavigation?.sceneId === sceneId
       && !options.forceReload
@@ -1036,6 +1062,13 @@ async function boot() {
 
   markersPlugin.addEventListener('select-marker', ({ marker }: any) => {
     if (navigationInProgress) return;
+    if (marker?.data?.cycleVariants) {
+      const scene = getSceneById(currentSceneId);
+      if (scene?.image && scene.variants?.length) {
+        void cycleVariant(viewer, [scene.image, ...scene.variants.map(item => item.image)]);
+      }
+      return;
+    }
     const targetSceneId = marker?.data?.targetSceneId || marker?.config?.targetSceneId;
     if (!targetSceneId) return;
     const modeRaw = String(marker?.data?.navigationMode || 'marzipano').toLowerCase();

@@ -311,6 +311,7 @@ function normalizeMarkerDraft(marker: any) {
   return {
     id: String(marker?.id || uuidv4()),
     type: 'info' as const,
+    cycleVariants: marker.cycleVariants === true,
     title: String(marker?.title || 'Info'),
     description: String(marker?.description || ''),
     yaw: Number(marker.yaw),
@@ -566,7 +567,9 @@ function enforceHotspotIntegrity(project: Project): Project {
     }
   }
 
-  return { ...project, scenes };
+  const startingSceneId = project.startingSceneId && sceneById.has(project.startingSceneId)
+    ? project.startingSceneId : undefined;
+  return { ...project, scenes, startingSceneId };
 }
 
 export const useProjectStore = create<ProjectState>((set, get) => ({
@@ -757,7 +760,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       historyPast: [],
       historyFuture: [],
       currentMode: AppMode.EDITOR,
-      currentSceneId: linkedProject.scenes[0]?.id || null,
+      currentSceneId: linkedProject.startingSceneId || linkedProject.scenes[0]?.id || null,
       selectedId: null,
       saveState: 'idle',
       savedModifiedDate: linkedProject.modifiedDate,

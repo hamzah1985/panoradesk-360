@@ -8,16 +8,17 @@ import PreviewBurgerMenu from './PreviewBurgerMenu';
 const PreviewTour = () => {
   const { setMode, setSelectedId, project, setCurrentScene, currentSceneId } = useProjectStore();
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const [mid, setMid] = React.useState(false);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const [showLabels, setShowLabels] = React.useState(project?.exportSettings?.showSceneNames ?? false);
-  const initialSceneIdRef = React.useRef<string | undefined>(currentSceneId || project?.scenes[0]?.id);
+  const initialSceneIdRef = React.useRef<string | undefined>(project?.startingSceneId || currentSceneId || project?.scenes[0]?.id);
   const handleSceneChange = React.useCallback((sceneId: string) => {
     setCurrentScene(sceneId);
   }, [setCurrentScene]);
 
   React.useEffect(() => {
     const state = useProjectStore.getState();
-    initialSceneIdRef.current = state.currentSceneId || state.project?.scenes[0]?.id;
+    initialSceneIdRef.current = state.project?.startingSceneId || state.currentSceneId || state.project?.scenes[0]?.id;
   }, [project?.id]);
 
   React.useEffect(() => {
@@ -39,13 +40,14 @@ const PreviewTour = () => {
         return;
       }
       e.preventDefault();
-      setMode(AppMode.EDITOR);
+      if (mid) setMid(false);
+      else setMode(AppMode.EDITOR);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [setMode]);
+  }, [setMode, mid]);
 
   React.useEffect(() => {
     window.dispatchEvent(new CustomEvent('preview-request-current-scene'));
@@ -77,7 +79,11 @@ const PreviewTour = () => {
   }, []);
 
   return (
-    <div ref={rootRef} className="h-full w-full relative bg-black overflow-hidden font-sans">
+    <div ref={rootRef} className={`h-full w-full grid place-items-center overflow-hidden font-sans ${mid || isFullscreen ? 'bg-black' : 'bg-slate-900'}`}>
+      <div className="relative aspect-video overflow-hidden" style={{
+        width: isFullscreen ? 'min(100vw,177.77778dvh)' : mid ? 'min(94vw,167.11111dvh)' : 'min(82vw,145.77778dvh,1280px)',
+        contain: 'layout paint',
+      }}>
       <div className="absolute inset-0">
         {project ? <PreviewPlayer project={project} initialSceneId={initialSceneIdRef.current} onSceneChange={handleSceneChange} showLabels={showLabels} /> : null}
       </div>
@@ -102,6 +108,13 @@ const PreviewTour = () => {
         >
           <Tag className="w-4 h-4" />
         </button>
+        {!isFullscreen && <button
+          onClick={() => setMid(value => !value)}
+          aria-pressed={mid}
+          title={mid ? 'Regular view' : 'Mid view'}
+          className="px-3 py-2.5 bg-black/45 text-xs font-semibold text-white rounded-xl border border-white/10 hover:bg-black/65">
+          {mid ? 'Regular' : 'Mid'}
+        </button>}
         <button
           onClick={() => { void toggleFullscreen(); }}
           className="p-2.5 bg-black/45 backdrop-blur-md text-white rounded-xl hover:bg-black/65 transition-all border border-white/10 shadow-2xl"
@@ -123,7 +136,7 @@ const PreviewTour = () => {
         />
       )}
 
-      {/* Final-product style: clean viewport, no editor-style badges */}
+      </div>
     </div>
   );
 };

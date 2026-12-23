@@ -35,6 +35,7 @@ export interface Hotspot {
 export interface Marker {
   id: string;
   type: 'info';
+  cycleVariants?: boolean;
   title: string;
   description: string;
   yaw: number;
@@ -45,6 +46,7 @@ export interface Marker {
 }
 
 export interface Scene {
+  variants?: { name: string; image: string }[];
   id: string;
   name: string;
   image: string;
@@ -102,6 +104,7 @@ export interface BrandingSettings {
 }
 
 export interface Project {
+  startingSceneId?: string;
   id: string;
   name: string;
   company: string;

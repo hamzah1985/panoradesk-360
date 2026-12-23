@@ -12,6 +12,7 @@ import { attachViewerInertia } from '../../lib/viewerInertia';
 import { hotspotHtmlIconGlyph, normalizeHotspotIconId } from '../../lib/hotspotIcons';
 import { ExternalLink, Info, RotateCcw, X } from 'lucide-react';
 import type { Marker } from '../../types';
+import { cancelVariant, cycleVariant, switchingVariant, variantButton } from '../../lib/sceneVariants';
 import { createPanoramaPreloader, setPanoramaBounded } from '../../lib/panoramaLoad';
 
 type Props = {
@@ -528,7 +529,7 @@ export default function PreviewPlayer({ project, initialSceneId, onSceneChange, 
     const infoMarkers = (scene.markers || []).map((marker) => ({
       id: `preview-info-${marker.id}`,
       type: 'html',
-      html: `<button type="button" aria-label="${escapeHtml(marker.title || 'Information')}" style="width:34px;height:34px;border-radius:9999px;border:2px solid rgba(255,255,255,.94);background:#2563eb;color:white;display:flex;align-items:center;justify-content:center;font:700 19px/1 ui-sans-serif,system-ui;box-shadow:0 4px 14px rgba(0,0,0,.45);cursor:pointer;">i</button>`,
+      html: marker.cycleVariants && scene.variants?.length ? variantButton : `<button type="button" aria-label="${escapeHtml(marker.title || 'Information')}" style="width:34px;height:34px;border-radius:9999px;border:2px solid rgba(255,255,255,.94);background:#2563eb;color:white;display:flex;align-items:center;justify-content:center;font:700 19px/1 ui-sans-serif,system-ui;box-shadow:0 4px 14px rgba(0,0,0,.45);cursor:pointer;">i</button>`,
       position: { yaw: marker.yaw, pitch: marker.pitch },
       anchor: 'center center',
       tooltip: marker.title ? { content: escapeHtml(marker.title), position: 'top center' } : undefined,
@@ -608,6 +609,7 @@ export default function PreviewPlayer({ project, initialSceneId, onSceneChange, 
     const requestId = ++navigationRequestRef.current;
     const viewerAny = viewer as any;
     const previousScene = getScene(previousSceneId);
+    cancelVariant(viewer);
     const previousViewerMetadata = {
       panorama: viewerAny.config?.panorama ?? (previousScene ? resolveAssetSrc(project, previousScene.image) : undefined),
       caption: viewerAny.config?.caption ?? previousScene?.name ?? null,
@@ -850,7 +852,7 @@ export default function PreviewPlayer({ project, initialSceneId, onSceneChange, 
       window.dispatchEvent(new CustomEvent('preview-autorotate-state', { detail: { enabled: false } }));
     };
     const onPanoramaLoaded = () => {
-      if (isNavigatingRef.current) return;
+      if (switchingVariant(viewer) || isNavigatingRef.current) return;
       const active = getScene(currentSceneIdRef.current);
       if (!active) return;
       if (panoramaLoadedRaf !== null) cancelAnimationFrame(panoramaLoadedRaf);
@@ -880,7 +882,11 @@ export default function PreviewPlayer({ project, initialSceneId, onSceneChange, 
       if (infoMarkerId) {
         const activeScene = getScene(currentSceneIdRef.current);
         const infoMarker = activeScene?.markers?.find((candidate) => candidate.id === infoMarkerId) || null;
-        if (infoMarker) setActiveInfoMarker(infoMarker);
+        if (infoMarker?.cycleVariants && activeScene?.variants?.length) {
+          if (!isNavigatingRef.current && !initialLoadInProgressRef.current) {
+            void cycleVariant(viewer, [activeScene, ...activeScene.variants].map(item => resolveAssetSrc(project, item.image)));
+          }
+        } else if (infoMarker) setActiveInfoMarker(infoMarker);
         return;
       }
       const targetSceneId = marker?.data?.targetSceneId as string | undefined;
@@ -1094,6 +1100,7 @@ export default function PreviewPlayer({ project, initialSceneId, onSceneChange, 
       container.removeEventListener('click', onPreviewClick, true);
       stereoPlugin?.removeEventListener?.('stereo-updated', onStereoUpdated);
       markersPlugin.removeEventListener('select-marker', onSelectMarker);
+      cancelVariant(viewer);
       viewer.removeEventListener('panorama-loaded', onPanoramaLoaded);
       viewer.removeEventListener('panorama-error', onPanoramaError as any);
       inertia.detach();

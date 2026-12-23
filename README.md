@@ -4,9 +4,17 @@ A desktop editor for building interactive 360° virtual tours from panorama phot
 
 Windows desktop app built with Electron, React, and [Photo Sphere Viewer](https://photo-sphere-viewer.js.org/).
 
-> **Latest release:** [v1.2.4](../../releases/tag/v1.2.4) · Build `2026.12.14-1114` · Windows x64. The installer is unsigned and may trigger a Windows SmartScreen warning.
+> **Latest release:** [v1.2.5](../../releases/tag/v1.2.5) · Build `2026.12.23-1332` · Windows x64. The installer is unsigned and may trigger a Windows SmartScreen warning.
+
+![PanoraDesk 360 editing a three-scene tour in dark mode](docs/screenshots/pd-editor.jpg)
+
+| Light mode | Project settings |
+| --- | --- |
+| ![Scene properties in light mode](docs/screenshots/pd-light.jpg) | ![Appearance, branding and preview settings](docs/screenshots/pd-settings.jpg) |
 
 ## Features
+
+- Compare alternate views from one camera position. Select a scene, upload additional panoramas under **Scene variants**, then set a marker to **Cycle scene variants**. Use it to compare finishes or switch between daytime and evening views in preview and in the exported tour.
 
 - Import JPG, PNG, or WebP panoramas with **Bulk Import Scenes** or drop multiple files anywhere on the **Scenes** panel.
 - Drag a thumbnail within the list to reorder scenes or onto the panorama to create a navigation hotspot.

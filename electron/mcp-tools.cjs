@@ -51,7 +51,7 @@ const edits = {
   select_scene: ['Show a scene in the editor.', z.strictObject(scene)],
   update_scene: ['Change name, intro, starting view or floor-plan pin. Pin coordinates are percentages, null clears a pin.',
     z.strictObject({ ...scene, changes: sceneChanges })],
-  move_scene: ['Reorder a scene. Index zero sets the starting scene.', z.strictObject({ ...scene, index: z.int().nonnegative() })],
+  move_scene: ['Reorder a scene. Index zero is the default start unless a starting scene is selected.', z.strictObject({ ...scene, index: z.int().nonnegative() })],
   duplicate_scene: ['Duplicate a scene with a new ID.', z.strictObject(scene)],
   remove_scene: ['Remove the scene and incoming links from this tour. Keeps image files on disk.', z.strictObject(scene)],
   add_hotspot: ['Create a navigation hotspot. By default a paired return hotspot is created.',

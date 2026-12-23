@@ -44,7 +44,7 @@ export async function handleMcpCommand(command: McpCommand) {
   if (name === 'get_project') {
     return {
       projectId: project.id, name: project.name, company: project.company, website: project.website,
-      currentSceneId, sceneCount: project.scenes.length, startingSceneId: project.scenes[0]?.id,
+      currentSceneId, sceneCount: project.scenes.length, startingSceneId: project.startingSceneId ?? project.scenes[0]?.id,
       primaryColor: project.primaryColor, hotspotStyle: project.hotspotStyle,
       exportSettings: project.exportSettings, hasFloorPlan: !!project.floorPlanImage,
       hasLogo: !!project.logo, saveState: state.saveState,

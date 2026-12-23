@@ -1279,11 +1279,18 @@ function generateExportStyle(theme) {
 @keyframes pd-whs-ping{0%{transform:scale(1);opacity:.75}80%,100%{transform:scale(2.3);opacity:0}}
 #pdMenuToggle{position:fixed;top:max(14px,env(safe-area-inset-top,0px));right:max(14px,env(safe-area-inset-right,0px));z-index:52;width:46px;height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.45);backdrop-filter:blur(8px);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;font-size:20px;line-height:1}
 #pdMenuToggle:hover{background:rgba(0,0,0,.62)}
+body{display:grid;place-items:center;background:#0f172a}
+#pdStage{position:relative;contain:layout paint;aspect-ratio:16/9;width:min(82vw,145.77778dvh,1280px);background:var(--bg)}
+body.pdMid,:fullscreen body{background:black}
+body.pdMid #pdStage{width:min(94vw,167.11111dvh)}
+html:fullscreen body #pdStage{width:min(100vw,177.77778dvh)}
+#pdMid{position:fixed;bottom:max(12px,env(safe-area-inset-bottom,0px));right:calc(max(12px,env(safe-area-inset-right,0px)) + 56px);height:42px;z-index:32;padding:0 14px;color:white;background:#0008;border:1px solid #ffffff30;border-radius:12px;font-weight:600;cursor:pointer}
+:fullscreen #pdMid{display:none}
 #pdFullscreenFab{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:32;width:42px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.45);backdrop-filter:blur(8px);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none}
 #pdFullscreenFab:hover{background:rgba(0,0,0,.62)}
 #pdFullscreenFab .icon{font-size:18px;line-height:1}
 #pdMenuBackdrop{position:fixed;inset:0;z-index:49}
-#pdMenuPanel{position:fixed;top:0;right:0;z-index:50;height:100vh;height:100dvh;width:min(320px,86vw);border-left:1px solid rgba(255,255,255,.12);background:rgba(5,10,20,.78);backdrop-filter:blur(18px);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-right:env(safe-area-inset-right,0px)}
+#pdMenuPanel{position:fixed;top:0;right:0;z-index:50;height:100%;width:min(320px,86vw);border-left:1px solid rgba(255,255,255,.12);background:rgba(5,10,20,.78);backdrop-filter:blur(18px);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-right:env(safe-area-inset-right,0px)}
 #pdMenuHead{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.08);flex-shrink:0}
 .pdMenuTitle{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.5)}
 #pdCloseMenu{width:32px;height:32px;border-radius:8px;border:none;background:transparent;color:rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;line-height:1;padding:0}
@@ -1304,7 +1311,7 @@ function generateExportStyle(theme) {
 .pdSceneBtn.current{border-color:color-mix(in srgb,var(--accent) 50%,transparent 50%);background:color-mix(in srgb,var(--accent) 15%,transparent 85%);color:var(--accent)}
 #pdSceneNav{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom,12px));border-top:1px solid rgba(255,255,255,.08);flex-shrink:0}
 #pdFloorplanModal{position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.58);backdrop-filter:blur(4px);padding:18px}
-#pdFloorplanCard{width:min(1080px,100%);max-height:calc(100vh - 36px);margin:0 auto;background:rgba(8,12,22,.82);border:1px solid rgba(255,255,255,.18);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+#pdFloorplanCard{width:min(1080px,100%);max-height:calc(100% - 36px);margin:0 auto;background:rgba(8,12,22,.82);border:1px solid rgba(255,255,255,.18);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 #pdFloorplanHead{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.12)}
 #pdFloorplanMapWrap{position:relative;padding:14px;overflow:auto;flex:1}
 #pdFloorplanMap{position:relative;width:min(920px,100%);margin:0 auto}
@@ -1323,7 +1330,7 @@ function generateExportStyle(theme) {
   #pdMenuToggle{width:50px;height:50px;font-size:22px}
   #pdFullscreenFab{width:48px;height:48px}
   #pdFullscreenFab .icon{font-size:20px}
-  #pdMenuPanel{width:100vw;border-left:none}
+  #pdMenuPanel{width:100%;border-left:none}
   .pdCtrl{padding:13px 10px;font-size:13px}
   .pdCtrlGrid{gap:8px}
   .pdSceneBtn{padding:13px 12px;margin-bottom:6px;font-size:13px}
@@ -1340,11 +1347,13 @@ function generateExportHtml(showLoadingScreen) {
   return `<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'/><meta name='viewport' content='width=device-width,initial-scale=1.0,viewport-fit=cover'/><meta name='theme-color' content='#000000'/><meta name='apple-mobile-web-app-capable' content='yes'/><meta name='apple-mobile-web-app-status-bar-style' content='black-translucent'/><title>PanoraDesk 360 Tour</title>
 <link rel='stylesheet' href='./vendor/psv.css'/>
 <link rel='stylesheet' href='./assets/style.css'/></head><body>
+<div id='pdStage'>
 <div id='loadingOverlay'${showLoadingScreen ? '' : " style='display:none'"}><div class='box'><div class='spinner'></div><div id='loadingText'>Loading tour...</div></div></div>
 <div id='viewer'></div>
 <div id='branding' hidden><img id='brandLogo' alt='logo' hidden/><div class='title' id='brandTitle'></div><div class='sub' id='brandSub'></div></div>
 <div id='sceneIntro'><h3 id='sceneIntroTitle'></h3><p id='sceneIntroDescription'></p></div>
 <button id='pdMenuToggle' type='button' aria-label='Menu' title='Menu'>&#9776;</button>
+<button id='pdMid' type='button' aria-pressed='false' title='Mid view'>Mid</button>
 <button id='pdFullscreenFab' type='button' aria-label='Fullscreen' title='Fullscreen'><span class='icon' id='pdFullscreenFabIcon'>⛶</span></button>
 <div id='pdMenuBackdrop' class='pdHidden'></div>
 <div id='pdMenuPanel' class='pdHidden'>
@@ -1383,6 +1392,7 @@ function generateExportHtml(showLoadingScreen) {
       <div id='pdFloorplanMap'></div>
     </div>
   </div>
+</div>
 </div>
 <script src='./vendor/psv.js'></script><script src='./assets/app.js'></script></body></html>`;
 }
@@ -1701,6 +1711,9 @@ async function runProjectHealthCheck(project, exportOptions) {
   };
 
   for (const scene of (project.scenes || [])) {
+    for (const variant of scene.variants || []) {
+      await validateAssetPath("Scene variant", variant.image, { allowRemote: false, missingAsIssue: true });
+    }
     if (!scene.image) issues.push(`Scene '${scene.name}' has no panorama image.`);
     await validateAssetPath(`Scene '${scene.name}' image`, scene.image, { allowRemote: false, missingAsIssue: true });
     if (scene.thumbnail) {
@@ -1927,6 +1940,7 @@ async function performExport(project, options, targetBaseDir, destination = {}) 
   await ensureDir(floorplanDir);
 
   const sceneImageMap = new Map();
+  const variantMap = new Map();
   const sceneThumbMap = new Map();
   const markerImageMap = new Map();
 
@@ -1947,6 +1961,14 @@ async function performExport(project, options, targetBaseDir, destination = {}) 
     );
     sceneImageMap.set(scene.id, exportedPano);
     sceneThumbMap.set(scene.id, exportedThumb);
+    const variants = [];
+    for (const variant of scene.variants || []) {
+      const file = await resolveImageToExport(projectDir, variant.image, panoramasDir,
+        `${base}-variant-${variants.length + 1}`, effectiveOptions.imageOptimization || 'none');
+      if (!file) throw new Error(`Could not export variant "${variant.name}" of "${scene.name}".`);
+      variants.push({ name: variant.name, image: `assets/panoramas/${file}` });
+    }
+    variantMap.set(scene.id, variants);
 
     for (let markerIndex = 0; markerIndex < (scene.markers || []).length; markerIndex += 1) {
       const marker = scene.markers[markerIndex];
@@ -2019,6 +2041,7 @@ async function performExport(project, options, targetBaseDir, destination = {}) 
     scenes: (project.scenes || []).map(({ sourcePath: _sourcePath, ...scene }) => ({
       ...scene,
       image: sceneImageMap.get(scene.id),
+      variants: variantMap.get(scene.id),
       thumbnail: sceneThumbMap.get(scene.id),
       hotspots: (scene.hotspots || []).map((h) => ({
         ...h,

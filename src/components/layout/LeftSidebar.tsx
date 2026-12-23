@@ -119,7 +119,8 @@ async function generateThumbnail(dataUrl: string, maxWidth = 320): Promise<strin
 }
 
 const LeftSidebar = () => {
-  const { project, currentSceneId, setCurrentScene, deleteScene, deleteScenes, duplicateScene, moveScene, moveSceneToIndex, moveScenesToIndex, updateScene } = useProjectStore();
+  const { project, currentSceneId, setCurrentScene, deleteScene, deleteScenes, duplicateScene, moveScene, moveSceneToIndex, moveScenesToIndex, updateScene, updateProject } = useProjectStore();
+  const startingSceneId = project?.startingSceneId ?? project?.scenes[0]?.id;
   const { openConfirm, pushToast } = useUiStore();
   const [draggingId, setDraggingId] = React.useState<string | null>(null);
   const [dragOverIndex, setDragOverIndex] = React.useState<number | null>(null);
@@ -253,7 +254,16 @@ const LeftSidebar = () => {
     });
   }, [project?.scenes]);
 
-  const handleDesktopImport = async (files?: File[]) => {
+  function appendVariants(parentId: string, images: { name: string; image: string }[]) {
+    const state = useProjectStore.getState();
+    const parent = state.project?.scenes.find(scene => scene.id === parentId);
+    if (!parent || !images.length) return;
+    state.updateScene(parentId, {
+      variants: [...(parent.variants || []), ...images.map(({ name, image }) => ({ name, image }))],
+    });
+  }
+
+  const handleDesktopImport = async (files?: File[], parentId?: string) => {
     const desktop = getDesktopApi();
     if (!desktop || !project) return;
     if (activeDesktopImportRef.current !== null) {
@@ -288,7 +298,8 @@ const LeftSidebar = () => {
         const state = useProjectStore.getState();
         if (state.project?.id !== ownerProjectId) return;
         if (importedPath && importedPath !== state.project.path) state.updateProject({ path: importedPath });
-        importedScenes.forEach((scene) => {
+        if (parentId) appendVariants(parentId, importedScenes);
+        else importedScenes.forEach((scene) => {
           if (!ownsOperation()) return;
           useProjectStore.getState().addScene({
             name: scene.name,
@@ -320,7 +331,7 @@ const LeftSidebar = () => {
     });
   };
 
-  const processImportedFiles = React.useCallback(async (files: File[]) => {
+  const processImportedFiles = React.useCallback(async (files: File[], parentId?: string) => {
     if (files.length === 0) return;
     const ownerProjectId = useProjectStore.getState().project?.id;
     if (!ownerProjectId) return;
@@ -366,7 +377,8 @@ const LeftSidebar = () => {
               const thumbnail = await generateThumbnail(sceneImage, 320);
               if (!ownsOperation()) return;
               const name = file.name.replace(/\.[^.]+$/, '') || file.name;
-              useProjectStore.getState().addScene({ name, image: sceneImage, thumbnail, initialYaw: 0, initialPitch: 0, initialZoom: 20 });
+              if (parentId) appendVariants(parentId, [{ name, image: sceneImage }]);
+              else useProjectStore.getState().addScene({ name, image: sceneImage, thumbnail, initialYaw: 0, initialPitch: 0, initialZoom: 20 });
               pushToast('success', `Imported "${file.name}" — ${w}×${h}`);
             } catch {
               if (ownsOperation()) pushToast('error', `Failed to process "${file.name}" — skipped`);
@@ -391,6 +403,16 @@ const LeftSidebar = () => {
       }
     });
   }, [ownsImport, pushToast]);
+
+  React.useEffect(() => {
+    const importVariants = (event: Event) => {
+      const { parentId, files } = (event as CustomEvent<{ parentId: string; files: File[] }>).detail;
+      if (getDesktopApi()) void handleDesktopImport(files, parentId);
+      else void processImportedFiles(files, parentId);
+    };
+    window.addEventListener('import-variants', importVariants);
+    return () => window.removeEventListener('import-variants', importVariants);
+  });
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const desktop = getDesktopApi();
@@ -998,7 +1020,7 @@ const LeftSidebar = () => {
                   draggable={false}
                   className="pointer-events-none select-none w-full h-full object-cover object-center opacity-95 group-hover:opacity-100 transition-opacity"
                 />
-                {index === 0 && (
+                {scene.id === startingSceneId && (
                   <div className="pd-action absolute top-2 left-2 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shadow-md">
                     Start
                   </div>
@@ -1085,12 +1107,11 @@ const LeftSidebar = () => {
           <button onClick={() => { duplicateScene(contextMenu.sceneId); setContextMenu(null); }} className="w-full text-left px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800 rounded">Duplicate</button>
           <button
             onClick={() => {
-              capturePositions();
-              moveSceneToIndex(contextMenu.sceneId, 0);
+              updateProject({ startingSceneId: contextMenu.sceneId });
               setContextMenu(null);
               pushToast('success', 'Set as starting scene');
             }}
-            disabled={project?.scenes[0]?.id === contextMenu.sceneId}
+            disabled={startingSceneId === contextMenu.sceneId}
             className="w-full text-left px-3 py-1.5 text-sm text-primary hover:bg-slate-800 rounded disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Set as starting scene

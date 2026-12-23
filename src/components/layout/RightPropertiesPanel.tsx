@@ -509,6 +509,29 @@ const RightPropertiesPanel = () => {
             <BufferedTextInput type="text" value={scene.name} onCommit={(v) => updateScene(scene.id, { name: v })} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm" />
           </div>
 
+          <section className="mt-4 space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <strong>Scene variants ({scene.variants?.length || 0})</strong>
+              <label className="cursor-pointer rounded-lg border px-3 py-2 font-semibold text-primary hover:bg-slate-50">
+                + Upload
+                <input type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only"
+                  onChange={e => {
+                    const files = Array.from(e.target.files || []);
+                    if (files.length) window.dispatchEvent(new CustomEvent('import-variants', { detail: { parentId: scene.id, files } }));
+                    e.target.value = '';
+                  }} />
+              </label>
+            </div>
+            <p className="text-slate-500">Use panoramas with matching camera positions and angles. Place a marker with M and choose “Cycle scene variants”. All versions share this scene’s hotspots.</p>
+            {scene.variants?.map((variant, index) => (
+              <div key={index} className="flex items-center gap-2">
+                <span className="truncate flex-1" title={variant.name}>{index + 1}. {variant.name}</span>
+                <button className="text-red-600" onClick={() => updateScene(scene.id, {
+                  variants: scene.variants?.filter((_, i) => i !== index),
+                })}>Remove</button>
+              </div>
+            ))}
+          </section>
           <div className="mt-3">
             <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block mb-2">View Controls</label>
             <div className="flex gap-2">
@@ -869,6 +892,10 @@ const RightPropertiesPanel = () => {
               <Info className="w-4 h-4 text-primary" /> Info Marker
             </h3>
             <div className="space-y-4">
+              {!!scene.variants?.length && <label className="flex gap-2 text-xs">
+                <input type="checkbox" checked={!!marker.cycleVariants} onChange={e => updateMarker(scene.id, marker.id, { cycleVariants: e.target.checked })} />
+                Cycle scene variants instead of opening info
+              </label>}
               <div><label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Title</label><input type="text" value={marker.title} onChange={(e) => updateMarker(scene.id, marker.id, { title: e.target.value })} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm" /></div>
               <div><label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Description</label><textarea rows={4} value={marker.description} onChange={(e) => updateMarker(scene.id, marker.id, { description: e.target.value })} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs resize-none" /></div>
               <div>
